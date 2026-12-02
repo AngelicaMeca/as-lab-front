@@ -55,22 +55,60 @@ RF-CAT-02, que es la regla que decide qué se puede ejecutar.
 18/11/2026 que está en `lib/api/fixtures.ts`: los nueve scrapers auditados
 están activos y ejecutables, con o sin problemas conocidos.
 
-| Scraper (slug real del servidor) | Auditoría 18/11/2026 | Servidor hoy |
-|---|---|---|
-| `farmaciasplazoleta-discovery-by-keyword` | 🟢 sano | activo ✅ coincide |
-| `dexter-discovery-by-keyword` | 🟢 sano | activo ✅ coincide |
-| `mukdise-discovery-by-keyword` | 🟢 sano | activo ✅ coincide |
-| `opensports-discovery-by-keyword` | 🟡 precio en 0 | activo, **sin aviso** |
-| `alibaba-discovery-by-keyword` | 🟡 moneda mal | activo, **sin aviso** |
-| `dnb-discovery-by-keyword` | 🟡 degradado | activo, **sin aviso** |
-| `vea-discovery-by-keyword` | 🔴 **roto** (VTEX) | activo y **ejecutable** |
-| `mercadolibre-pdp` + 2 más | 🔴 **roto** | activos y **ejecutables** |
-| `srcei-por-patente` | ⚪ sin verificar | activo y **ejecutable** |
+**Los 22 scrapers propios del §2.4 están en el catálogo del servidor, los 22
+activos y ejecutables. Funcionan 3.**
 
-Es decir: **la API real publica como disponibles cuatro scrapers que la
-auditoría encontró rotos, y tres degradados sin ningún aviso.** El front no
-tiene forma de saberlo, porque la API no lo dice. Los slugs además no coinciden
-con los que usan los fixtures: los reales llevan el sufijo `-by-keyword`.
+#### 🟢 Funcionan (3) — el catálogo está bien
+
+| Slug en el servidor |
+|---|
+| `farmaciasplazoleta-discovery-by-keyword` |
+| `dexter-discovery-by-keyword` |
+| `mukdise-discovery-by-keyword` |
+
+#### 🔴 Rotos (15) — publicados y ejecutables, sin ninguna marca
+
+| Slug en el servidor | Causa (§2.4) |
+|---|---|
+| `mercadolibre-pdp` | bloqueo de MercadoLibre + proxy Evomi dado de baja |
+| `ml-discovery-by-seller` | ídem |
+| `mercadolibre-discovery-pdp-by-keyword` | ídem |
+| `vea-discovery-by-keyword` | VTEX cambió su GraphQL |
+| `jumbo-discovery-by-keyword` | VTEX |
+| `masonline-discovery-by-keyword` | VTEX |
+| `disco-discovery-by-keyword` | VTEX |
+| `farmacity-discovery-by-keyword` | VTEX |
+| `farmaciasdelpueblo-discovery` | VTEX |
+| `farmalife-discovery-by-keyword` | VTEX |
+| `sporting-discovery-by-keyword` | VTEX |
+| `hiperlibertad-discovery-by-keyword` | — |
+| `tumundoconstructor-discovery-by-keyword` | — |
+| `yellowpages-discovery-by-keyword` | — |
+| `solodeportes-discovery-by-keyword` | **scrapea Opensports**: devuelve datos de otro sitio |
+
+El último es el peor de todos: no falla, **devuelve datos equivocados**. Un
+chequeo de salud que solo mire "la corrida terminó" no lo detecta nunca, y el
+cliente paga por registros de un sitio que no pidió.
+
+#### 🟡 Degradados (3) — publicados sin el aviso que pide RF-CAT-02
+
+| Slug en el servidor | Problema |
+|---|---|
+| `opensports-discovery-by-keyword` | precio en 0 |
+| `alibaba-discovery-by-keyword` | moneda equivocada |
+| `dnb-discovery-by-keyword` | intermitente, no respeta el límite de registros |
+
+#### ⚪ Sin probar (1)
+
+`srcei-por-patente` — requiere credenciales del cliente. Activo y ejecutable, y
+además con el precio 333× fuera de escala (ver más abajo).
+
+---
+
+Los slugs reales **no coinciden** con los que usan los fixtures: los del
+servidor llevan sufijo (`dexter-discovery-by-keyword`, no `dexter-discovery`).
+Cualquier link escrito a mano contra los fixtures va a dar 404 contra el
+servidor.
 
 ### Qué hace el front mientras tanto
 
