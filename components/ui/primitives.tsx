@@ -1,0 +1,141 @@
+import * as React from 'react';
+import { cn } from '@/lib/utils';
+
+/* ============================================================================
+   PRIMITIVAS
+   ----------------------------------------------------------------------------
+   Construidas SOLO sobre los tokens de app/globals.css. Ninguna escribe un hex.
+   Por eso las mismas primitivas sirven en la zona publica (oscura, con marca)
+   y en la zona app (clara, sobria): leen las variables de superficie que define
+   el contenedor con data-zone.
+   ========================================================================= */
+
+type ButtonVariant = 'brand' | 'solid' | 'outline' | 'ghost';
+type ButtonSize = 'sm' | 'md' | 'lg';
+
+const buttonBase =
+  'inline-flex items-center justify-center gap-2 font-medium rounded-full ' +
+  'transition-[background-color,border-color,opacity,transform] duration-200 ' +
+  'disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap';
+
+const buttonVariants: Record<ButtonVariant, string> = {
+  // Accion principal. El gradiente de marca, igual que los CTA de la web.
+  brand: 'brand-tile text-white hover:brightness-110 active:scale-[0.98]',
+  solid: 'bg-[var(--text-strong)] text-[var(--surface)] hover:opacity-90',
+  outline: 'border border-[var(--surface-border)] text-[var(--text-strong)] hover:bg-[var(--surface-sunken)]',
+  ghost: 'text-[var(--text)] hover:bg-[var(--surface-sunken)]',
+};
+
+const buttonSizes: Record<ButtonSize, string> = {
+  sm: 'h-8 px-3 text-sm',
+  md: 'h-10 px-5 text-sm',
+  lg: 'h-12 px-7 text-base',
+};
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = 'solid', size = 'md', ...props }, ref) => (
+    <button
+      ref={ref}
+      className={cn(buttonBase, buttonVariants[variant], buttonSizes[size], className)}
+      {...props}
+    />
+  ),
+);
+Button.displayName = 'Button';
+
+/** Misma apariencia que Button pero para navegacion. Acepta cualquier <a>. */
+export function ButtonLink({
+  className,
+  variant = 'solid',
+  size = 'md',
+  ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: ButtonVariant; size?: ButtonSize }) {
+  return (
+    <a
+      className={cn(buttonBase, buttonVariants[variant], buttonSizes[size], className)}
+      {...props}
+    />
+  );
+}
+
+export function Badge({
+  className,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement>) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+        'border border-[var(--surface-border)] text-[var(--text-muted)]',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
+  return (
+    <label
+      className={cn('block text-sm font-medium text-[var(--text-strong)]', className)}
+      {...props}
+    />
+  );
+}
+
+const fieldBase =
+  'w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface)] ' +
+  'px-3 py-2 text-sm text-[var(--text-strong)] placeholder:text-[var(--text-muted)] ' +
+  'transition-colors focus:border-[var(--accent)] focus:outline-none ' +
+  'disabled:opacity-50 disabled:cursor-not-allowed';
+
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, ...props }, ref) => <input ref={ref} className={cn(fieldBase, className)} {...props} />,
+);
+Input.displayName = 'Input';
+
+export const Textarea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(({ className, ...props }, ref) => (
+  <textarea ref={ref} className={cn(fieldBase, 'font-mono text-xs leading-relaxed', className)} {...props} />
+));
+Textarea.displayName = 'Textarea';
+
+export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
+  ({ className, ...props }, ref) => (
+    <select ref={ref} className={cn(fieldBase, 'cursor-pointer', className)} {...props} />
+  ),
+);
+Select.displayName = 'Select';
+
+/** Aviso. `tone` mapea a tokens de salud, nunca a colores de marca. */
+export function Callout({
+  tone = 'info',
+  children,
+  className,
+}: {
+  tone?: 'info' | 'warning' | 'danger';
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const tones = {
+    info: 'border-[var(--surface-border)] bg-[var(--surface-sunken)] text-[var(--text)]',
+    warning: 'border-health-degraded/35 bg-health-degraded/10 text-[var(--text-strong)]',
+    danger: 'border-health-broken/35 bg-health-broken/10 text-[var(--text-strong)]',
+  } as const;
+
+  return (
+    <div className={cn('flex gap-2.5 rounded-xl border px-3.5 py-3 text-sm', tones[tone], className)}>
+      {children}
+    </div>
+  );
+}

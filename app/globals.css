@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+
+/* ============================================================================
+   AS LAB — CAPA DE TOKENS
+   ----------------------------------------------------------------------------
+   Esta es la unica fuente de verdad del color, la tipografia y el radio en
+   AS Lab. Los valores de marca salen de autoscraping.com (repo
+   autoscraping/autoscraping-front-next), y se escriben aca una sola vez para
+   que el hilo de diseno se mantenga por tokens y no por copiar estetica.
+
+   REGLA DURA: ningun componente escribe un hex. Si hace falta un color que no
+   esta aca, se agrega aca primero. El agente as-lab-design rechaza cualquier
+   hex suelto en app/ y components/.
+
+   Las dos zonas de AS Lab usan los MISMOS tokens con intencion distinta:
+
+     PUBLICO (landing, catalogo, detalle, precios, docs)
+       Continuidad con la web comercial: fondo navy/negro, gradiente violeta,
+       titulos con bg-clip-text, azulejos de icono con glow, orbes borrosos.
+
+     APP (dashboard, corridas, resultados, admin)
+       Derivado sobrio: superficies calmas, densidad alta, violeta SOLO como
+       acento de accion y estado. Cero decoracion. Una tabla de resultados
+       tiene que poder leerse ocho horas seguidas.
+   ========================================================================= */
+
+@theme {
+  /* ── Marca (tal cual autoscraping.com) ───────────────────────────────── */
+  --color-brand-violet: #9d62fa;
+  --color-brand-violet-deep: #7b5fe8;
+  --color-brand-pink: #eb4c81;
+  --color-brand-amber: #fbcb67;
+  --color-brand-navy: #0a0e2a;
+  --color-brand-navy-soft: #1a1840;
+  --color-brand-indigo: #4a7cf7;
+
+  /* ── Salud de scrapers (doc 11.6) ────────────────────────────────────────
+     Son estado, no decoracion. Nunca se usan como color de marca.          */
+  --color-health-healthy: #16a34a;
+  --color-health-degraded: #d97706;
+  --color-health-broken: #dc2626;
+  --color-health-unknown: #64748b;
+
+  /* ── Tipografia ──────────────────────────────────────────────────────── */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* ── Radio ───────────────────────────────────────────────────────────── */
+  --radius-card: 1rem;
+  --radius-tile: 0.75rem;
+
+  /* ── Gradiente firma (barra de 3 paradas de la web) ──────────────────── */
+  --gradient-brand-bar: linear-gradient(
+    to right,
+    var(--color-brand-violet),
+    var(--color-brand-pink),
+    var(--color-brand-amber)
+  );
+  --gradient-brand-violet: linear-gradient(
+    to bottom right,
+    var(--color-brand-violet),
+    var(--color-brand-violet-deep)
+  );
+}
+
+/* ============================================================================
+   SUPERFICIES SEMANTICAS
+   Los componentes usan estos nombres, no los de marca. Asi la zona app puede
+   ser clara y la zona publica oscura sin que un componente sepa donde vive.
+   ========================================================================= */
+@layer base {
+  :root {
+    --surface: #ffffff;
+    --surface-raised: #ffffff;
+    --surface-sunken: #f6f7f9;
+    --surface-border: #e4e6eb;
+    --text-strong: #0f1222;
+    --text: #32364a;
+    --text-muted: #6b7183;
+    --accent: var(--color-brand-violet);
+    --accent-contrast: #ffffff;
+    --focus-ring: var(--color-brand-violet);
+  }
+
+  /* Zona publica: se pinta oscura a proposito, con los tokens de marca. */
+  [data-zone='public'] {
+    --surface: var(--color-brand-navy);
+    --surface-raised: color-mix(in oklab, var(--color-brand-navy) 82%, white);
+    --surface-sunken: #05070f;
+    --surface-border: color-mix(in oklab, white 14%, transparent);
+    --text-strong: #ffffff;
+    --text: color-mix(in oklab, white 86%, transparent);
+    --text-muted: color-mix(in oklab, white 58%, transparent);
+  }
+
+  .dark {
+    --surface: #0e1017;
+    --surface-raised: #161922;
+    --surface-sunken: #090b11;
+    --surface-border: #262a36;
+    --text-strong: #f5f6f8;
+    --text: #d2d5de;
+    --text-muted: #8b91a1;
+  }
+
+  * {
+    border-color: var(--surface-border);
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Accesibilidad: foco visible siempre (RNF-USA-02, WCAG 2.1 AA). */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* ============================================================================
+   UTILIDADES DE MARCA
+   Las firmas visuales de autoscraping.com, nombradas. Un componente pide
+   "brand-bar" en vez de reescribir el gradiente a mano cada vez.
+   ========================================================================= */
+@layer utilities {
+  .brand-bar {
+    background-image: var(--gradient-brand-bar);
+  }
+
+  .brand-tile {
+    background-image: var(--gradient-brand-violet);
+    box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--color-brand-violet) 55%, transparent);
+  }
+
+  /* Titulo con degradado recortado, como la web. Solo zona publica. */
+  .brand-clip-text {
+    background-image: linear-gradient(
+      to right,
+      var(--color-brand-violet),
+      var(--color-brand-violet-deep)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Orbe borroso de profundidad. Decorativo: siempre aria-hidden. */
+  .brand-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    pointer-events: none;
+  }
+
+  .surface-card {
+    background-color: var(--surface-raised);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-card);
+  }
+}

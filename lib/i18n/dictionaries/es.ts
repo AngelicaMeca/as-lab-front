@@ -1,0 +1,124 @@
+/**
+ * El diccionario español es la fuente de la forma: `Dictionary` se deriva de
+ * acá y el inglés tiene que cumplirlo. Si agregás una clave en es y te olvidás
+ * en en, el type-check falla. Por eso NO lleva `as const`: con literales,
+ * cada string del inglés chocaría contra el texto español exacto.
+ */
+export const es = {
+  nav: {
+    catalog: 'Catálogo',
+    pricing: 'Precios',
+    docs: 'Docs',
+    login: 'Entrar',
+    signup: 'Crear cuenta',
+  },
+  landing: {
+    eyebrow: 'AUTOScraping Lab',
+    title: 'Elegí un scraper y corrélo.',
+    titleAccent: 'Sin pipeline, sin esperas.',
+    subtitle:
+      'Catálogo de scrapers con salud verificada. Cargás los inputs, ejecutás la corrida y descargás los resultados. Pagás solo por los registros que obtenés.',
+    ctaCatalog: 'Ver el catálogo',
+    ctaDocs: 'Leer la API',
+    principles: [
+      {
+        title: 'Catálogo honesto',
+        body: 'Solo publicamos scrapers con salud verificada. Si uno se rompe, se pausa solo y nunca te cobramos un resultado vacío.',
+      },
+      {
+        title: 'Corridas a demanda',
+        body: 'No vendemos datasets precalculados. Cada resultado nace de una corrida que pediste vos, con los límites que vos pusiste.',
+      },
+      {
+        title: 'API y agentes primero',
+        body: 'Todo lo que hacés acá se puede hacer por API documentada y desde un agente de IA por MCP.',
+      },
+    ],
+  },
+  catalog: {
+    title: 'Catálogo de scrapers',
+    subtitle: 'Cada tarjeta muestra qué extrae, qué necesita y cuánto cuesta. Un clic para probarlo.',
+    searchPlaceholder: 'Buscar por sitio, categoría o dato...',
+    filters: {
+      all: 'Todos',
+      category: 'Categoría',
+      type: 'Tipo',
+      provider: 'Origen',
+      discovery: 'Discovery',
+      pdp: 'Detalle',
+      own: 'Propio',
+      brightdata: 'Bright Data',
+    },
+    /* Plantillas, no funciones: el diccionario viaja entero a un componente
+       cliente (CatalogBrowser) y React no deja pasar funciones por esa
+       frontera. {n} lo reemplaza formatCount() en lib/utils.ts. */
+    resultCount: { one: '1 scraper', many: '{n} scrapers' },
+    empty: {
+      title: 'No hay scrapers que coincidan',
+      body: 'Probá con menos filtros, o pedinos el scraper que necesitás.',
+      cta: 'Pedir un scraper',
+    },
+    card: {
+      extracts: 'Extrae',
+      needs: 'Necesita',
+      per1k: 'por 1.000 registros',
+      try: 'Probar',
+      unavailable: 'No disponible',
+      viewDetail: 'Ver detalle',
+    },
+  },
+  health: {
+    healthy: 'Verificado',
+    degraded: 'Con observaciones',
+    broken: 'Fuera de servicio',
+    unknown: 'Sin verificar',
+    checked: 'Verificado',
+    degradedWarning:
+      'Este scraper funciona pero tiene un problema conocido de calidad de datos. Revisá el detalle antes de usar los resultados.',
+    brokenWarning: 'Este scraper está pausado porque dejó de funcionar. No se puede ejecutar.',
+    unknownWarning: 'Este scraper todavía no pasó la verificación de salud. No se puede ejecutar.',
+  },
+  detail: {
+    backToCatalog: 'Volver al catálogo',
+    whatItExtracts: 'Qué extrae',
+    inputs: 'Qué necesita',
+    outputExample: 'Ejemplo de resultado',
+    outputExampleEmpty: 'Todavía no hay un ejemplo de resultado para este scraper.',
+    pricing: 'Precio',
+    source: 'Origen',
+    sourceOwn: 'Scraper propio de AUTOScraping',
+    sourceBrightData: 'Colector de Bright Data',
+    limits: 'Límites',
+    maxRecords: 'Registros por corrida (por defecto)',
+    timeout: 'Tiempo máximo de corrida',
+    required: 'requerido',
+    optional: 'opcional',
+  },
+  run: {
+    panelTitle: 'Probar scraper',
+    inputsLabel: 'Inputs',
+    limitLabel: 'Máximo de registros',
+    limitHelp: 'Nunca vamos a cobrarte más registros que este límite.',
+    estimate: 'Costo máximo',
+    estimateHelp: 'Es un techo. Se cobra solo lo que la corrida realmente obtiene.',
+    submit: 'Ejecutar corrida',
+    submitting: 'Lanzando...',
+    requiresAccount: 'Necesitás una cuenta para ejecutar una corrida.',
+    signupCta: 'Crear cuenta gratis',
+    close: 'Cerrar',
+    oneLineperInput: 'Un valor por línea.',
+  },
+  provisional: {
+    label: 'Datos de demostración',
+    body: 'La API v2 todavía no existe (EP-5). El catálogo y los precios que ves son fixtures con la salud real de la auditoría del 18/11/2026. Los precios son provisorios hasta que se cierre el modelo de negocio.',
+  },
+  footer: {
+    product: 'Producto',
+    company: 'AUTOScraping',
+    legal: 'Legales',
+    backToSite: 'Ir a autoscraping.com',
+    rights: 'Todos los derechos reservados.',
+  },
+};
+
+export type Dictionary = typeof es;
