@@ -22,7 +22,7 @@ trabajar contra el backend real hay que levantarlo primero (abajo).
 El backend existe —`D:\as-lab-backend`, FastAPI— pero **no es la API v2 del doc
 §10.2**: es la v1 de Crawlos renombrada. EP-5 y T-1.6 siguen abiertos.
 
-Qué sale ya de la API real: el catálogo (47 scrapers activos, 20 empresas), el
+Qué sale ya de la API real: el catálogo (63 scrapers activos, 36 empresas), el
 detalle, los filtros, el formulario generado del `input_schema` real y el techo de
 costo. Qué no: **la salud de los scrapers, porque la v1 no la reporta** (la tabla
 `crawlers` solo tiene `active`), y lanzar la corrida, que pide sesión y el login es
@@ -42,9 +42,21 @@ T-1.6.
 
 Cambiar de modo no toca ningún componente.
 
-### Levantar el backend en local
+### Conectarse al backend
 
-Necesita Docker Desktop corriendo.
+El front busca la API en `localhost:8000`. Dos formas de que haya algo ahí, y
+**no pueden convivir**:
+
+**El servidor, por túnel SSH** — el catálogo real completo (63 scrapers):
+
+```bash
+ssh -i "$HOME/.ssh/aslab_debug" -N -L 8000:127.0.0.1:8001 angelica@144.217.15.203
+```
+
+Se deja abierto en su propia terminal. Si se cae, el front responde 503 con el
+motivo.
+
+**O el backend local en Docker** — más chico (47 scrapers), pero sin red:
 
 ```bash
 cd /d/as-lab-backend

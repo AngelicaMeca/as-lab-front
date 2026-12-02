@@ -78,24 +78,59 @@ type Envelope<T> = {
   data: T;
 };
 
+/**
+ * Cuantas llamadas al backend pueden estar en vuelo a la vez.
+ *
+ * Importa mas de lo que parece: contra el servidor se llega por un tunel SSH
+ * (`ssh -N -L 8000:127.0.0.1:8001`), que es UNA sola conexion TCP multiplexada.
+ * Disparar 36 pedidos juntos ahi tira conexiones con `fetch failed`. Contra un
+ * backend local no se nota; contra el tunel, si.
+ */
+const MAX_IN_FLIGHT = 5;
+
+/** Corre `task` sobre `items` con a lo sumo `limit` en paralelo, en orden. */
+async function mapLimit<A, B>(items: A[], limit: number, task: (item: A) => Promise<B>): Promise<B[]> {
+  const out = new Array<B>(items.length);
+  let next = 0;
+
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await task(items[i]);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 async function v1<T>(path: string, revalidate?: number): Promise<T> {
   if (!API_URL) throw new AsLabApiError('NO_API_URL', 'AS_LAB_API_URL no esta configurada.', 500);
 
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, {
+  const once = () =>
+    fetch(`${API_URL}${path}`, {
       headers: { accept: 'application/json' },
       ...(revalidate === undefined ? { cache: 'no-store' } : { next: { revalidate } }),
     });
-  } catch (cause) {
-    // Mensaje accionable, no "Internal error" (RNF-USA-03): lo mas probable en
-    // desarrollo es que el backend no este levantado.
-    throw new AsLabApiError(
-      'BACKEND_UNREACHABLE',
-      `No se pudo contactar la API en ${API_URL}. Verifica que as-lab-backend este corriendo.`,
-      503,
-      { cause: String(cause) },
-    );
+
+  let res: Response;
+  try {
+    res = await once();
+  } catch {
+    // Un reintento, y uno solo. Por el tunel SSH se cae alguna conexion suelta
+    // y un GET de catalogo es idempotente, asi que repetirlo no tiene costo.
+    // Si falla dos veces es que la API no esta, y eso hay que decirlo.
+    try {
+      res = await once();
+    } catch (cause) {
+      // Mensaje accionable, no "Internal error" (RNF-USA-03).
+      throw new AsLabApiError(
+        'BACKEND_UNREACHABLE',
+        `No se pudo contactar la API en ${API_URL}. Verifica que el backend este corriendo (o que el tunel SSH siga abierto).`,
+        503,
+        { cause: String(cause) },
+      );
+    }
   }
 
   const body = (await res.json().catch(() => null)) as Envelope<T> | null;
@@ -328,17 +363,15 @@ export async function getBackendCatalog(): Promise<BackendCatalog> {
   const companies = await v1<V1CompanyMap>('/api/v1/company/list-with-crawlers', CATALOG_REVALIDATE_S);
   const entries = Object.values(companies ?? {});
 
-  const crawlerRows = await Promise.all(
-    entries.map(async (company) => {
-      try {
-        return await v1<V1Crawler[]>(`/api/v1/company/${company.company_id}/crawlers`, CATALOG_REVALIDATE_S);
-      } catch {
-        // Si una empresa falla, el resto del catalogo sigue sirviendo. Los
-        // scrapers de esa empresa quedan sin tipo ni inputs, no desaparecen.
-        return [] as V1Crawler[];
-      }
-    }),
-  );
+  const crawlerRows = await mapLimit(entries, MAX_IN_FLIGHT, async (company) => {
+    try {
+      return await v1<V1Crawler[]>(`/api/v1/company/${company.company_id}/crawlers`, CATALOG_REVALIDATE_S);
+    } catch {
+      // Si una empresa falla, el resto del catalogo sigue sirviendo. Los
+      // scrapers de esa empresa quedan sin tipo ni inputs, no desaparecen.
+      return [] as V1Crawler[];
+    }
+  });
 
   const byId = new Map<number, V1Crawler>();
   for (const rows of crawlerRows) for (const row of rows ?? []) byId.set(row.crawler_id, row);

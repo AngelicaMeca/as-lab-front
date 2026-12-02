@@ -20,10 +20,21 @@
 | Techo de costo | Calculado por el BFF con la fórmula del backend |
 | Lanzar la corrida | **Bloqueado**: `POST /api/v1/crawler/run` pide sesión (EP-6) |
 
-Verificado el 2026-12-02 contra el backend levantado en local: **20 empresas,
-47 scrapers activos**, 4 categorías (Social media, Business (B2B), E-commerce,
-Travel). Las rutas `/es`, `/es/scrapers`, `/en/scrapers` y el detalle
-responden 200 con el log del servidor en cero errores.
+Verificado el 2026-12-02 contra **dos** backends:
+
+| | Empresas | Scrapers activos | Categorías |
+|---|---|---|---|
+| Local (Docker, migraciones del repo) | 20 | 47 | 4 |
+| **Servidor** (túnel SSH, `127.0.0.1:8001`) | **36** | **63** | **6** |
+
+El servidor es el que importa: ahí están los scrapers propios de Crawlos
+(dexter, farmaciasplazoleta, mukdise, opensports, vea, srcei, disco, jumbo,
+masonline, hiperlibertad, solodeportes, sporting, tumundoconstructor, dnb,
+yellowpages) y dos categorías que el seed local no tiene: *Automations* y
+*Data for AI*. Las migraciones del repo no alcanzan para reproducirlo.
+
+Las rutas `/es`, `/es/scrapers`, `/en/scrapers` y doce detalles responden 200
+contra el servidor, con el log en cero errores.
 
 Toda la traducción v1 → contrato vive en un solo archivo, `lib/api/backend.ts`.
 Ningún componente sabe que existe la v1. Cuando llegue la v2 se borra ese
@@ -40,16 +51,26 @@ scraper. `grep -rni health app/` en el backend no devuelve nada.
 Eso choca de frente con el principio 2 del doc (§1.2, *catálogo honesto*) y con
 RF-CAT-02, que es la regla que decide qué se puede ejecutar.
 
-**Y no es teórico.** Comparando el backend local con la auditoría del
-18/11/2026 que está en `lib/api/fixtures.ts`:
+**Y no es teórico.** Cruzando el catálogo del **servidor** con la auditoría del
+18/11/2026 que está en `lib/api/fixtures.ts`: los nueve scrapers auditados
+están activos y ejecutables, con o sin problemas conocidos.
 
-| Scraper | Auditoría 18/11/2026 | Backend hoy |
+| Scraper (slug real del servidor) | Auditoría 18/11/2026 | Servidor hoy |
 |---|---|---|
-| `mercadolibre-pdp` | 🔴 roto | `active = 1` → publicado y ejecutable |
-| `alibaba-discovery-by-keyword` | 🟡 degradado (moneda) | `active = 1` → publicado sin aviso |
+| `farmaciasplazoleta-discovery-by-keyword` | 🟢 sano | activo ✅ coincide |
+| `dexter-discovery-by-keyword` | 🟢 sano | activo ✅ coincide |
+| `mukdise-discovery-by-keyword` | 🟢 sano | activo ✅ coincide |
+| `opensports-discovery-by-keyword` | 🟡 precio en 0 | activo, **sin aviso** |
+| `alibaba-discovery-by-keyword` | 🟡 moneda mal | activo, **sin aviso** |
+| `dnb-discovery-by-keyword` | 🟡 degradado | activo, **sin aviso** |
+| `vea-discovery-by-keyword` | 🔴 **roto** (VTEX) | activo y **ejecutable** |
+| `mercadolibre-pdp` + 2 más | 🔴 **roto** | activos y **ejecutables** |
+| `srcei-por-patente` | ⚪ sin verificar | activo y **ejecutable** |
 
-Es decir: **conectar la API real publica como sano un scraper que la auditoría
-encontró roto.** El front no tiene forma de saberlo, porque la API no lo dice.
+Es decir: **la API real publica como disponibles cuatro scrapers que la
+auditoría encontró rotos, y tres degradados sin ningún aviso.** El front no
+tiene forma de saberlo, porque la API no lo dice. Los slugs además no coinciden
+con los que usan los fixtures: los reales llevan el sufijo `-by-keyword`.
 
 ### Qué hace el front mientras tanto
 
@@ -95,6 +116,20 @@ existe y está caído, no concluir que nunca lo tuvimos. Hoy eso no es posible.
 | 11 | Cuerpo de error del §10.1 | `{success, result, code, message, data}` | el BFF lo traduce | T-1.6 |
 | 12 | Tipos de input del §10.2 | `array, boolean, country, date, number, object, string, text, url` | mapeados; `object` → `unsupported`, deshabilitado y avisando | ADR-08 |
 
+### Dos cosas del catálogo del servidor que conviene mirar
+
+No son bugs del front y no las toqué, pero se ven desde acá:
+
+- **`srcei-por-patente` cuesta 50.000 créditos por registro**, contra 300 ó 150
+  de todos los demás: 333 veces más. Por 1.000 registros son **50.000.000 de
+  créditos**, que a la tasa del pack S son unos **USD 580** contra los ~USD 3,50
+  del resto. Si es a propósito (es una consulta al registro civil chileno, puede
+  tener costo real por consulta) hay que decirlo en la ficha; si es un cero de
+  más, hoy está publicado.
+- **`universal-crawler-collect-by-url`, de `example.com`**, categoría *Data for
+  AI*, descripción "Universal crawler for any website". Tiene pinta de scraper de
+  prueba, y está activo y publicado en el catálogo como cualquier otro.
+
 ### Cosas del backend que vale notar
 
 - **`company_logo` guarda un color, no una URL** (`"#0A66C2"`). Se usa con
@@ -131,15 +166,45 @@ créditos de un usuario que no es el que está mirando la pantalla.
 
 ## 5. Cómo levantar las dos cosas
 
+El front siempre busca la API en `localhost:8000`. Ahí puede haber dos backends
+distintos, y **no pueden convivir**: los dos quieren ese puerto.
+
+### Opción A — el servidor, por túnel SSH (recomendada)
+
+Es la que da el catálogo real completo: 63 scrapers, incluidos los propios.
+
 ```bash
-# Backend (necesita Docker Desktop corriendo)
+ssh -i "$HOME/.ssh/aslab_debug" -N -L 8000:127.0.0.1:8001 angelica@144.217.15.203
+```
+
+Dejarlo abierto en su propia terminal: `-N` no ejecuta nada, solo reenvía. La
+cuenta `angelica` del servidor no tiene shell (solo túnel), así que ese comando
+no sirve para entrar a la máquina, y está bien que sea así.
+
+Si el túnel se cae, el front devuelve **503 con el motivo escrito**, no una
+página en blanco.
+
+> **El túnel es una sola conexión TCP multiplexada.** Por eso el adaptador
+> limita a 5 llamadas en vuelo (`MAX_IN_FLIGHT`) y reintenta una vez: con 36
+> pedidos en paralelo, el túnel tiraba conexiones con `fetch failed`. Contra un
+> backend local no se nota.
+
+### Opción B — backend local en Docker
+
+Sirve para trabajar sin red, pero el catálogo es más chico (47 scrapers) porque
+las migraciones del repo no traen todo lo que hay en el servidor.
+
+```bash
 cd /d/as-lab-backend
 docker compose -f docker-compose.infra.yml up -d aslab-mysql
 docker compose up -d aslab-app
 docker exec aslab-app alembic upgrade head     # siembra el catálogo
 curl http://localhost:8000/api/alive
+```
 
-# Front
+### El front
+
+```bash
 cd /d/as-lab-front
 npm run dev                                     # http://localhost:3002
 ```
@@ -151,6 +216,9 @@ dependa de ellos falla, y eso es correcto en desarrollo.
 
 Para volver a fixtures sin tocar código: `AS_LAB_USE_FIXTURES=1`.
 
+La huella del servidor, por si hay que confirmarla con devops:
+`SHA256:4Ucr3Uq5FZ87nxiVy74GMVL8Kd1UfFZjG7UUUnlcZbQ` (ED25519).
+
 ---
 
 ## 6. Preguntas que esto deja sobre la mesa
@@ -161,3 +229,6 @@ Para volver a fixtures sin tocar código: `AS_LAB_USE_FIXTURES=1`.
 | Q2: ¿cuánto vale un crédito? | Francisco | Los packs dan tres tasas distintas (2,5M/USD 29; 10M/USD 109; 25M/USD 259), así que el front no puede elegir una |
 | ¿Se publican los scrapers pausados en el catálogo? | Francisco | El doc dice que sí; la API hoy no deja |
 | ¿AS Lab se autentica como servicio o como usuario? | Emiliano | Define si alcanza un PAT o hace falta el login completo |
+| ¿El precio de `srcei-por-patente` es correcto? | Francisco | 333× el de cualquier otro, y está publicado |
+| ¿`universal-crawler-collect-by-url` (example.com) va en el catálogo? | Francisco | Parece un scraper de prueba y está activo |
+| ¿Cómo se reproduce el catálogo del servidor en local? | Emiliano | Las migraciones del repo dan 47 de los 63 scrapers |
