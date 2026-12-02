@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import { isLocale, locales, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
-import { usingFixtures } from '@/lib/api/server';
+import { apiMode } from '@/lib/api/server';
 import { Footer, Navbar } from '@/components/site/chrome';
 
 export function generateStaticParams() {
@@ -20,6 +20,18 @@ export default async function LangLayout({
   if (!isLocale(lang)) notFound();
 
   const t = getDictionary(lang as Locale);
+  const mode = apiMode();
+
+  // Un aviso por modo, y ninguno cuando la API ya cumple el contrato. Lo que
+  // se dice cambia porque lo que falta es distinto: con fixtures falta la API
+  // entera; con la v1 falta el dato de salud, que es el que sostiene el
+  // principio del catalogo honesto (doc §1.2).
+  const notice =
+    mode === 'fixtures'
+      ? { label: t.provisional.label, body: t.provisional.body }
+      : mode === 'backend-v1'
+        ? { label: t.provisional.v1Label, body: t.provisional.v1Body }
+        : null;
 
   return (
     /* data-zone="public" cambia las variables de superficie a la paleta oscura
@@ -28,16 +40,16 @@ export default async function LangLayout({
     <div data-zone="public" className="min-h-screen bg-[var(--surface)] text-[var(--text)]">
       <Navbar t={t} lang={lang as Locale} />
 
-      {/* Aviso honesto: mientras el catalogo sean fixtures, se dice. Un demo
-          que se hace pasar por producto termina en una decision tomada sobre
-          datos inventados. Desaparece solo cuando AS_LAB_API_URL apunte a la
-          API real. */}
-      {usingFixtures() && (
+      {/* Aviso honesto. Un demo que se hace pasar por producto termina en una
+          decision tomada sobre datos inventados; una API a medias que se hace
+          pasar por completa, igual. Desaparece solo cuando la API cumpla el
+          contrato del §10.2 (AS_LAB_API_MODE=v2). */}
+      {notice && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-health-degraded/30 bg-health-degraded/15 backdrop-blur-sm">
           <div className="mx-auto flex max-w-7xl items-start gap-2.5 px-6 py-2.5 text-xs text-white">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-health-degraded" aria-hidden />
             <p>
-              <strong className="font-semibold">{t.provisional.label}:</strong> {t.provisional.body}
+              <strong className="font-semibold">{notice.label}:</strong> {notice.body}
             </p>
           </div>
         </div>

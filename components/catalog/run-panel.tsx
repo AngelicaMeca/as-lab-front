@@ -8,7 +8,7 @@ import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import { Button, Callout, Input, Label, Select, Textarea } from '@/components/ui/primitives';
 import { HealthWarning } from './health-badge';
 import { OutputTable } from './output-table';
-import { formatUsd } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
 
 /* ============================================================================
    PANEL DE EJECUCION
@@ -26,10 +26,31 @@ import { formatUsd } from '@/lib/utils';
 
 type FieldValues = Record<string, string>;
 
+/**
+ * Limite por defecto cuando la API no define uno. La v1 no tiene columna de
+ * limite por scraper (sus ejemplos de curl usan 10, que es muy poco para una
+ * corrida real). Es una eleccion del front, no un dato del catalogo.
+ */
+const FALLBACK_MAX_RECORDS = 1000;
+
 function initialValues(fields: InputField[]): FieldValues {
   return Object.fromEntries(
     fields.map((f) => [f.name, f.type === 'enum' ? (f.options?.[0]?.value ?? '') : '']),
   );
+}
+
+/**
+ * El formulario guarda todo como texto, pero la API valida TIPOS: en
+ * `validate_inputs` de as-lab-backend, un `number` tiene que llegar como
+ * numero y un `boolean` como booleano, o la corrida se rechaza con 422.
+ */
+function coerce(field: InputField, raw: string): unknown {
+  if (field.type === 'number') {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : raw;
+  }
+  if (field.type === 'boolean') return raw === 'true';
+  return raw;
 }
 
 /** Convierte el texto del formulario al `inputs[]` que espera POST /runs. */
@@ -44,17 +65,25 @@ function buildInputs(fields: InputField[], values: FieldValues): Record<string, 
       .filter(Boolean);
 
     const rest = Object.fromEntries(
-      fields.filter((f) => f !== listField && values[f.name]).map((f) => [f.name, values[f.name]]),
+      fields
+        .filter((f) => f !== listField && values[f.name])
+        .map((f) => [f.name, coerce(f, values[f.name])]),
     );
 
     return lines.map((line) => ({ [listField.name]: line, ...rest }));
   }
 
-  return [Object.fromEntries(fields.filter((f) => values[f.name]).map((f) => [f.name, values[f.name]]))];
+  return [
+    Object.fromEntries(
+      fields.filter((f) => values[f.name]).map((f) => [f.name, coerce(f, values[f.name])]),
+    ),
+  ];
 }
 
 function missingRequired(fields: InputField[], values: FieldValues): string[] {
-  return fields.filter((f) => f.required && !values[f.name]?.trim()).map((f) => f.name);
+  return fields
+    .filter((f) => f.type !== 'unsupported' && f.required && !values[f.name]?.trim())
+    .map((f) => f.name);
 }
 
 export function RunPanel({
@@ -70,7 +99,7 @@ export function RunPanel({
 }) {
   const formId = useId();
   const [values, setValues] = useState<FieldValues>(() => initialValues(scraper.input_fields));
-  const [maxRecords, setMaxRecords] = useState(scraper.default_max_records);
+  const [maxRecords, setMaxRecords] = useState(scraper.default_max_records ?? FALLBACK_MAX_RECORDS);
   const [estimate, setEstimate] = useState<RunEstimate | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,7 +191,7 @@ export function RunPanel({
       </header>
 
       <div className="mt-4 space-y-4">
-        <HealthWarning health={scraper.health} t={t} />
+        <HealthWarning health={scraper.health} healthSource={scraper.health_source} t={t} />
 
         <form onSubmit={submit} className="space-y-4">
           {scraper.input_fields.map((field) => {
@@ -200,10 +229,32 @@ export function RunPanel({
                       </option>
                     ))}
                   </Select>
+                ) : field.type === 'boolean' ? (
+                  <Select
+                    id={fieldId}
+                    value={values[field.name] ?? 'false'}
+                    onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
+                  >
+                    <option value="false">{t.run.booleanNo}</option>
+                    <option value="true">{t.run.booleanYes}</option>
+                  </Select>
+                ) : field.type === 'unsupported' ? (
+                  // El schema pide un tipo que este formulario no sabe armar
+                  // (hoy: `object`). Deshabilitado y avisando, en vez de mandar
+                  // algo que el scraper va a rechazar.
+                  <Input id={fieldId} disabled value="" placeholder={t.run.unsupportedField} />
                 ) : (
                   <Input
                     id={fieldId}
-                    type={field.type === 'number' ? 'number' : field.type === 'url' ? 'url' : 'text'}
+                    type={
+                      field.type === 'number'
+                        ? 'number'
+                        : field.type === 'url'
+                          ? 'url'
+                          : field.type === 'date'
+                            ? 'date'
+                            : 'text'
+                    }
                     placeholder={field.placeholder}
                     value={values[field.name] ?? ''}
                     onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}
@@ -247,10 +298,16 @@ export function RunPanel({
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm text-[var(--text)]">{t.run.estimate}</span>
               <span className="font-mono text-base font-semibold text-[var(--text-strong)]">
-                {estimate ? formatUsd(estimate.max_cost_usd) : '—'}
+                {estimate ? formatPrice(estimate.max_cost, estimate.unit, t.units.credits) : '—'}
               </span>
             </div>
             <p className="mt-1.5 text-xs text-[var(--text-muted)]">{t.run.estimateHelp}</p>
+            {/* De donde salio el numero. Un techo calculado por el front no es
+                lo mismo que uno confirmado por la API, y el usuario tiene
+                derecho a saber cual de los dos esta mirando. */}
+            {estimate?.computed_by === 'front' && (
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{t.run.estimateLocal}</p>
+            )}
           </div>
 
           {error && (

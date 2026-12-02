@@ -206,3 +206,37 @@ toda diferencia encontrada al integrar es feedback para T-1.6.
 | Q16 | Idiomas | Angelica | si el inglés se completa o se saca |
 | — | ¿El repo se mueve a la org `autoscraping`? | Francisco | CI/CD, CODEOWNERS |
 | — | T-1.6 contrato OpenAPI v2 | Emiliano | toda la integración real |
+
+---
+
+## 9. Adenda del 2026-12-02: apareció el backend
+
+El PO entregó `D:\as-lab-backend` el mismo día y el front se conectó. Lo que eso
+cambia respecto de lo escrito arriba:
+
+- **El §3 decía "no existe la API v2". Sigue siendo cierto.** Lo que existe es la
+  v1 de Crawlos renombrada (`/api/v1/*`). El §5.5 ("el contrato como artefacto de
+  ida y vuelta") funcionó como se esperaba: la integración produjo una lista de
+  doce diferencias, que es feedback para T-1.6 y está en
+  `docs/integracion-backend-v1.md`.
+
+- **El §5.3 (fixtures con la salud real) resultó más importante de lo previsto.**
+  La v1 no tiene columna de salud: solo `active`. Y `mercadolibre-pdp`, que la
+  auditoría del 18/11/2026 encontró roto, está `active = 1` en la base. Conectar la
+  API real sin más lo publicaría como si funcionara, que es exactamente el problema
+  que la v3 viene a resolver.
+
+  La respuesta fue agregar `health_source` (`verified` | `unreported`) al contrato,
+  una decisión **(mía)**: ni pintar todo de verde ni bloquear todo, sino decir
+  "publicado, se puede ejecutar, nadie verificó los datos". Se puede revertir en
+  cuanto EP-2 reporte salud de verdad.
+
+- **El §5.4 (fallar honesto) cambió de motivo.** `createRun` ya no falla porque no
+  haya backend: falla con 401 porque la corrida se lanza con la cuenta del usuario
+  y AS Lab no tiene login (EP-6).
+
+- **Apareció una decisión nueva: la unidad del precio.** El backend cobra en
+  créditos, y los tres packs dan tres tasas crédito→USD distintas (2,5M/USD 29;
+  10M/USD 109; 25M/USD 259). Elegir una sería contestar la Q2, así que el front
+  muestra créditos y lo dice. El contrato pasó de `price_per_1k_records_usd` a
+  `price_per_1k_records` + `price_unit`.

@@ -29,6 +29,35 @@ export const providerSchema = z.enum(['own', 'brightdata']);
 export type Provider = z.infer<typeof providerSchema>;
 
 /**
+ * De donde sale el dato de salud.
+ *
+ *   verified   - alguien o algo verifico este scraper y el dato es real.
+ *   unreported - la API NO reporta salud. Hoy es el caso de la API v1 de
+ *                as-lab-backend: la tabla `crawlers` no tiene ninguna columna
+ *                de salud, solo `active`. Ver §11.6 y EP-2.
+ *
+ * Existe para no tener que elegir entre dos mentiras: pintar todo de verde
+ * (catalogo deshonesto) o pintar todo de gris y dejarlo inejecutable (cuando
+ * el backend si los ejecuta). Con esto el front dice lo que sabe: "activo,
+ * salud sin verificar". Cuando la API empiece a reportar salud, este campo
+ * pasa a 'verified' y nada mas cambia.
+ */
+export const healthSourceSchema = z.enum(['verified', 'unreported']);
+export type HealthSource = z.infer<typeof healthSourceSchema>;
+
+/**
+ * En que unidad esta el precio.
+ *
+ * El doc §12.3 habla de precio y la Q2 (modelo de negocio) no esta cerrada.
+ * as-lab-backend cobra en CREDITOS (`crawler_price_per_record`, CREDITS_NAME),
+ * no en dolares, y la conversion credito->USD es justamente parte de la Q2.
+ * Mostrar "USD 1,80" cuando el backend dijo "1,8 creditos" seria inventar la
+ * respuesta a la Q2 en la tarjeta de un scraper.
+ */
+export const priceUnitSchema = z.enum(['usd', 'credits']);
+export type PriceUnit = z.infer<typeof priceUnitSchema>;
+
+/**
  * Campo de input. Es un subconjunto deliberado de JSON Schema (ADR-08): solo
  * lo que el generador de formularios sabe renderizar hoy. Si la API manda un
  * tipo que no esta aca, el formulario lo muestra deshabilitado con un aviso en
@@ -37,7 +66,20 @@ export type Provider = z.infer<typeof providerSchema>;
 export const inputFieldSchema = z.object({
   name: z.string(),
   label: z.string(),
-  type: z.enum(['string', 'url', 'number', 'enum', 'string_list', 'url_list']),
+  type: z.enum([
+    'string',
+    'url',
+    'number',
+    'enum',
+    'boolean',
+    'date',
+    'string_list',
+    'url_list',
+    /** El schema pide un tipo que el generador no sabe renderizar (p. ej. `object`
+     *  en el input_schema de Bright Data). Se muestra deshabilitado y avisando,
+     *  en vez de mandar algo que el scraper no espera. */
+    'unsupported',
+  ]),
   required: z.boolean().default(false),
   description: z.string().optional(),
   placeholder: z.string().optional(),
@@ -55,12 +97,15 @@ export const scraperSummarySchema = z.object({
   type: scraperTypeSchema,
   /** Una linea de que extrae. Doc §12.3: va en la tarjeta misma. */
   summary: z.string(),
-  provider: providerSchema,
+  /** `null` cuando la API no lo expone: la v1 no devuelve `external_provider`. */
+  provider: providerSchema.nullable(),
   status: scraperStatusSchema,
   health: healthSchema,
+  health_source: healthSourceSchema,
   health_checked_at: z.string().datetime().nullable(),
   /** Doc §12.3: la tarjeta muestra precio por 1.000 registros, no por registro. */
-  price_per_1k_records_usd: z.number().nonnegative(),
+  price_per_1k_records: z.number().nonnegative(),
+  price_unit: priceUnitSchema,
   /** Doc §12.3: los inputs requeridos se ven en la tarjeta, sin abrir nada. */
   required_inputs: z.array(z.string()),
   logo_url: z.string().nullable().optional(),
@@ -80,8 +125,9 @@ export const scraperDetailSchema = scraperSummarySchema.extend({
   output_example: z.array(z.record(z.string(), z.unknown())),
   source_repo: z.string().nullable(),
   external_url: z.string().nullable(),
-  default_max_records: z.number().int().positive(),
-  timeout_s: z.number().int().positive(),
+  /** `null` cuando la API no define un limite por scraper (la v1 no tiene columna). */
+  default_max_records: z.number().int().positive().nullable(),
+  timeout_s: z.number().int().positive().nullable(),
 });
 export type ScraperDetail = z.infer<typeof scraperDetailSchema>;
 
@@ -101,8 +147,16 @@ export type ScraperList = z.infer<typeof scraperListSchema>;
  * Esta funcion es la unica autoridad sobre "se puede correr". Los componentes
  * la llaman en vez de comparar health a mano, para que no haya dos criterios.
  */
-export function isRunnable(s: Pick<ScraperSummary, 'health' | 'status'>): boolean {
+export function isRunnable(s: Pick<ScraperSummary, 'health' | 'status' | 'health_source'>): boolean {
   if (s.status !== 'active') return false;
+
+  // Cuando la API no reporta salud, la unica autoridad que existe es la suya:
+  // `get_runnable_crawler` de as-lab-backend ejecuta cualquier scraper con
+  // `active = true`. Bloquearlos aca seria inventar un veredicto de salud que
+  // nadie emitio. Se ejecutan, pero con el aviso de salud sin verificar
+  // (HealthWarning), que es lo que RF-CAT-02 pide para lo no verde.
+  if (s.health_source === 'unreported') return true;
+
   return s.health === 'healthy' || s.health === 'degraded';
 }
 

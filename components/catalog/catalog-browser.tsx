@@ -51,6 +51,11 @@ export function CatalogBrowser({
   const [detail, setDetail] = useState<ScraperDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
+  // RF-CAT-03 pide filtrar por origen, pero la v1 no devuelve el proveedor en
+  // ningun endpoint publico. Un <select> que no puede filtrar nada es peor que
+  // no tenerlo: se esconde mientras el dato no venga.
+  const hasProvider = useMemo(() => scrapers.some((s) => s.provider !== null), [scrapers]);
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return scrapers.filter((s) => {
@@ -131,15 +136,17 @@ export function CatalogBrowser({
               <option value="pdp">{t.catalog.filters.pdp}</option>
             </Select>
 
-            <Select
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              aria-label={t.catalog.filters.provider}
-            >
-              <option value="">{`${t.catalog.filters.provider}: ${t.catalog.filters.all}`}</option>
-              <option value="own">{t.catalog.filters.own}</option>
-              <option value="brightdata">{t.catalog.filters.brightdata}</option>
-            </Select>
+            {hasProvider && (
+              <Select
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+                aria-label={t.catalog.filters.provider}
+              >
+                <option value="">{`${t.catalog.filters.provider}: ${t.catalog.filters.all}`}</option>
+                <option value="own">{t.catalog.filters.own}</option>
+                <option value="brightdata">{t.catalog.filters.brightdata}</option>
+              </Select>
+            )}
           </div>
         </div>
 

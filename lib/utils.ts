@@ -35,3 +35,21 @@ export function formatRelative(iso: string | null, lang: 'es' | 'en'): string {
 export function formatCount(tpl: { one: string; many: string }, n: number): string {
   return n === 1 ? tpl.one : tpl.many.replace('{n}', String(n));
 }
+
+/**
+ * Precio en la unidad que dijo la API. No convierte entre unidades.
+ *
+ * as-lab-backend cobra en creditos (`crawler_price_per_record`), y la tasa
+ * credito -> dolar depende del pack que se compre (2.5M por USD 29, 10M por
+ * USD 109, 25M por USD 259: tres tasas distintas). Elegir una seria contestar
+ * la Q2, que es del Product Owner. Asi que se muestra la unidad real.
+ */
+export function formatPrice(
+  value: number,
+  unit: 'usd' | 'credits',
+  /** Texto de la unidad, desde el diccionario (`t.units.credits`). */
+  creditsLabel: string,
+): string {
+  if (unit === 'usd') return formatUsd(value);
+  return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(value)} ${creditsLabel}`;
+}

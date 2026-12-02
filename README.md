@@ -10,18 +10,50 @@ obtenido.
 
 ```bash
 npm install
-cp .env.example .env.local   # dejar AS_LAB_USE_FIXTURES=1 mientras no haya API
+cp .env.example .env.local
 npm run dev                  # http://localhost:3002
 ```
 
+Con `AS_LAB_API_URL` vacía arranca con fixtures y no necesita nada más. Para
+trabajar contra el backend real hay que levantarlo primero (abajo).
+
 ## Estado
 
-El backend (API v2, épica EP-5) **todavía no existe**. El BFF sirve fixtures con
-los scrapers reales y su salud real de la auditoría del 18/11/2026. Lo que no se
-puede hacer sin backend falla diciéndolo, no lo simula.
+El backend existe —`D:\as-lab-backend`, FastAPI— pero **no es la API v2 del doc
+§10.2**: es la v1 de Crawlos renombrada. EP-5 y T-1.6 siguen abiertos.
 
-Para apuntar a la API real cuando exista: `AS_LAB_API_URL` y `AS_LAB_API_KEY` en el
-entorno del servidor, y `AS_LAB_USE_FIXTURES=0`. No se toca ningún componente.
+Qué sale ya de la API real: el catálogo (47 scrapers activos, 20 empresas), el
+detalle, los filtros, el formulario generado del `input_schema` real y el techo de
+costo. Qué no: **la salud de los scrapers, porque la v1 no la reporta** (la tabla
+`crawlers` solo tiene `active`), y lanzar la corrida, que pide sesión y el login es
+EP-6. Las dos cosas se dicen en pantalla en vez de simularse.
+
+El inventario completo de diferencias está en
+[`docs/integracion-backend-v1.md`](docs/integracion-backend-v1.md). Es feedback para
+T-1.6.
+
+### Modos
+
+| Entorno | Qué sirve |
+|---|---|
+| `AS_LAB_API_URL` vacía, o `AS_LAB_USE_FIXTURES=1` | fixtures con la auditoría del 18/11/2026 |
+| `AS_LAB_API_URL` + `AS_LAB_API_MODE=v1` | el backend real |
+| `AS_LAB_API_MODE=v2` | la API del §10.2, cuando exista |
+
+Cambiar de modo no toca ningún componente.
+
+### Levantar el backend en local
+
+Necesita Docker Desktop corriendo.
+
+```bash
+cd /d/as-lab-backend
+cp .env.example .env         # local, sin secretos reales
+docker compose -f docker-compose.infra.yml up -d aslab-mysql
+docker compose up -d aslab-app
+docker exec aslab-app alembic upgrade head   # siembra el catálogo
+curl http://localhost:8000/api/alive
+```
 
 ## Comandos
 
@@ -38,11 +70,14 @@ entorno del servidor, y `AS_LAB_USE_FIXTURES=0`. No se toca ningún componente.
 app/globals.css              capa de tokens — único lugar con hex
 app/[lang]/                  páginas públicas (es/en)
 app/api/v2/[...path]/        BFF, superficie HTTP para componentes cliente
-lib/api/server.ts            única puerta a la API v2 (server-only)
+lib/api/server.ts            única puerta a la API (server-only), elige el modo
+lib/api/backend.ts           traducción v1 -> contrato, con los huecos anotados
+lib/api/fixtures.ts          la auditoría del 18/11/2026
 lib/contract/                schemas Zod del contrato §10.2
 components/ui/primitives.tsx primitivas, construidas solo sobre tokens
 components/brand/            firmas visuales de autoscraping.com
 CLAUDE.md                    reglas del repo
+docs/integracion-backend-v1.md  estado de la integración y huecos del contrato
 docs/superpowers/specs/      documento de diseño
 .claude/agents/              as-lab-design y as-lab-dev
 ```

@@ -1,6 +1,9 @@
 import type { Dictionary } from './es';
 
 export const en: Dictionary = {
+  units: {
+    credits: 'credits',
+  },
   nav: {
     catalog: 'Catalog',
     pricing: 'Pricing',
@@ -69,6 +72,8 @@ export const en: Dictionary = {
     degradedWarning:
       'This scraper works but has a known data-quality issue. Check the details before using the results.',
     brokenWarning: 'This scraper is paused because it stopped working. It cannot be run.',
+    unreportedWarning:
+      'The connected API does not report scraper health yet: it only says active or paused. You can run this scraper, but nobody verified that the data comes out right.',
     unknownWarning: 'This scraper has not passed a health check yet. It cannot be run.',
   },
   detail: {
@@ -81,6 +86,8 @@ export const en: Dictionary = {
     source: 'Source',
     sourceOwn: 'AUTOScraping in-house scraper',
     sourceBrightData: 'Bright Data collector',
+    sourceUnknown: 'The API does not report where this scraper comes from.',
+    limitsUnknown: 'The API does not define limits for this scraper.',
     limits: 'Limits',
     maxRecords: 'Records per run (default)',
     timeout: 'Maximum run time',
@@ -100,8 +107,15 @@ export const en: Dictionary = {
     signupCta: 'Create a free account',
     close: 'Close',
     oneLineperInput: 'One value per line.',
+    booleanYes: 'Yes',
+    booleanNo: 'No',
+    unsupportedField: 'This field cannot be filled from the web yet.',
+    estimateLocal: 'Computed by AS Lab from the catalog price: the API does not expose the estimate over HTTP yet.',
   },
   provisional: {
+    v1Label: 'Real catalog, unverified health',
+    v1Body:
+      'Scrapers and prices come from the real AS Lab API. That API does not report scraper health yet (only active or paused) and does not list paused ones, so we cannot tell you what is verified. Prices are in credits, the backend unit; what a credit is worth in dollars is part of the business model still open. Runs need an account and login is not built.',
     label: 'Demo data',
     body: 'The v2 API does not exist yet (EP-5). The catalog and prices you see are fixtures carrying the real health from the 18/11/2026 audit. Prices are provisional until the business model is settled.',
   },

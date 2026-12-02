@@ -32,8 +32,10 @@ Los cinco principios del doc §1.2, que son los que resuelven las discusiones:
 ## Arquitectura, y la regla que la sostiene
 
 ```
-Componente servidor ──► lib/api/server.ts ──► API v2 real  o  fixtures
-Componente cliente  ──► fetch /api/v2/*  ──► app/api/v2/[...path]/route.ts ──► idem
+Componente servidor ──► lib/api/server.ts ──┬─► fixtures locales
+Componente cliente  ──► fetch /api/v2/*  ───┤
+   └─► app/api/v2/[...path]/route.ts ───────┼─► lib/api/backend.ts ──► as-lab-backend (v1)
+                                            └─► API v2 real (cuando exista)
 ```
 
 `lib/api/server.ts` lleva `import 'server-only'`. Es **la única puerta a la API v2**
@@ -43,23 +45,35 @@ importa, el build falla — eso es a propósito.
 **Nunca** llames a la API externa desde un componente, ni pongas una URL de API en
 una variable `NEXT_PUBLIC_*`.
 
-## El estado real del backend: no existe
+## El estado real del backend: existe, pero no es la API v2
 
-La API v2 es la épica EP-5 y no está construida. El contrato está **propuesto** en
-el §10.2 del documento, y T-1.6 (contrato OpenAPI inicial) está abierto.
+El backend vive en `D:\as-lab-backend` (FastAPI, `/api/v1/*`). **No es la API v2
+del §10.2**: es la v1 de Crawlos renombrada. EP-5 y T-1.6 siguen abiertos.
+
+**Leé `docs/integracion-backend-v1.md` antes de tocar datos.** Tiene el inventario
+completo de lo que la v1 da y lo que no, cada hueco con su ID.
 
 Qué significa para vos:
 
-- `lib/contract/*.ts` son schemas Zod derivados del §10.2. Son la fuente de verdad
-  del front **hasta** que exista el OpenAPI. Cuando exista, se generan de ahí.
-- Cuando integres contra la API real y algo no coincida, **no parchees el front en
-  silencio**. Esa diferencia es feedback para T-1.6. Decilo.
-- `lib/api/fixtures.ts` tiene los scrapers reales con su salud real de la auditoría
-  del 18/11/2026. No los "mejores": de 22 scrapers propios, 3 estaban sanos. Un
-  catálogo de demo todo en verde esconde el problema que la v3 viene a resolver.
+- `lib/api/backend.ts` es **el único lugar** donde vive la diferencia v1 ↔ contrato.
+  Si encontrás una diferencia nueva, va ahí, comentada, con el ID de la tarea que
+  la cierra. Nunca en un componente.
+- `lib/contract/*.ts` siguen siendo la fuente de verdad del front hasta que exista
+  el OpenAPI. Cuando la v1 no coincida, **no parchees el front en silencio**: esa
+  diferencia es feedback para T-1.6. Decilo.
+- **La v1 no reporta salud.** La tabla `crawlers` solo tiene `active`. Por eso el
+  contrato tiene `health_source`: con `'unreported'`, `isRunnable()` se apoya en
+  `status` (la autoridad del backend) y la UI avisa que nadie verificó nada. No
+  inventes un veredicto de salud que nadie emitió, en ninguna dirección.
+- **El precio está en créditos**, no en dólares (`crawler_price_per_record`,
+  `CREDITS_NAME`). La tasa crédito→USD es la Q2. Mostrá la unidad que dijo la API.
+- `lib/api/fixtures.ts` sigue siendo la auditoría del 18/11/2026: de 22 scrapers
+  propios, 3 sanos. Sirve para ver la UI con salud real, que es la que va a existir
+  cuando EP-2 cierre.
 - Lo que todavía no se puede hacer, **falla diciendo que no se puede**. `createRun`
-  devuelve 501 con un mensaje claro en vez de fabricar una corrida en `QUEUED`.
-  Una UI que muestra progreso de algo que no corre es peor que un error honesto.
+  devuelve 401 `AUTH_REQUIRED` contra la v1 (la corrida pide sesión de usuario y el
+  login es EP-6) y 501 en fixtures. Nunca una corrida falsa en `QUEUED`: una UI que
+  muestra progreso de algo que no corre es peor que un error honesto.
 
 ## Reglas de negocio que el front tiene que respetar
 
@@ -69,8 +83,10 @@ función que las define, no copies el criterio:
 - **`isRunnable()` en `lib/contract/scrapers.ts`** es la única autoridad sobre si un
   scraper se puede ejecutar. Doc RF-CAT-02: solo 🟢 y 🟡, y el 🟡 con aviso visible.
   Los 🔴 y ⚪ se listan (para que el cliente sepa que existen) pero no se ejecutan.
-- **Precio por 1.000 registros**, no por registro (doc §12.3). A 0,0025 USD por
-  registro nadie compara dos scrapers de un vistazo.
+  Cuando `health_source` es `'unreported'` manda `status`, porque es lo único que
+  la API afirma.
+- **Precio por 1.000 registros**, no por registro (doc §12.3), y en la unidad que
+  dijo la API. Usá `formatPrice`, no `formatUsd`.
 - **El costo que se muestra antes de ejecutar es un TECHO**, no una predicción. El
   cobro real es `min(registros reales, límite) × precio` (RF-CRE-02).
 - **El ejemplo de output va en tabla, nunca en JSON crudo** (doc §12.3).
@@ -108,9 +124,13 @@ npm run build
 Y además levantá el server y pegale a las rutas que tocaste:
 
 ```bash
-npm start   # puerto 3002
+npm run dev   # puerto 3002, contra el backend real si esta levantado
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3002/es/scrapers
 ```
+
+Si tocaste algo de datos, probalo en **los dos modos**: con el backend real y con
+`AS_LAB_USE_FIXTURES=1`. La v1 tiene menos campos, así que un cambio que anda con
+fixtures puede romperse con ella (y al revés).
 
 Un build verde no prueba que la página renderice: los errores de frontera
 servidor/cliente aparecen recién en runtime. Si tocaste algo que cruza esa

@@ -87,8 +87,20 @@ export type Run = z.infer<typeof runSchema>;
  */
 export const runEstimateSchema = z.object({
   max_records: z.number().int().nonnegative(),
-  max_cost_usd: z.number().nonnegative(),
-  balance_usd: z.number(),
-  sufficient_balance: z.boolean(),
+  max_cost: z.number().nonnegative(),
+  /** `null` cuando el saldo requiere cuenta y todavia no hay login (EP-6). */
+  balance: z.number().nullable(),
+  /** La unidad del techo y del saldo. Ver priceUnitSchema en scrapers.ts. */
+  unit: z.enum(['usd', 'credits']),
+  /** `null` cuando no se conoce el saldo: no se puede afirmar ni negar. */
+  sufficient_balance: z.boolean().nullable(),
+  /**
+   * Quien calculo el techo.
+   *   api   - lo devolvio la API.
+   *   front - lo calculo el BFF con la misma formula que el backend
+   *           (registros x precio por registro, run_service.estimate_credits),
+   *           porque la v1 solo expone ese calculo por MCP, no por REST.
+   */
+  computed_by: z.enum(['api', 'front']),
 });
 export type RunEstimate = z.infer<typeof runEstimateSchema>;

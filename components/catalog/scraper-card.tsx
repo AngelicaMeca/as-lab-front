@@ -5,7 +5,7 @@ import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
 import { Badge, Button } from '@/components/ui/primitives';
 import { HealthBadge } from './health-badge';
-import { formatUsd } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
 
 /* ============================================================================
    TARJETA DE SCRAPER
@@ -92,7 +92,7 @@ export function ScraperCard({
       <div className="mt-auto flex items-end justify-between gap-3 border-t border-[var(--surface-border)] pt-4">
         <div>
           <p className="text-lg font-semibold leading-none text-[var(--text-strong)]">
-            {formatUsd(scraper.price_per_1k_records_usd)}
+            {formatPrice(scraper.price_per_1k_records, scraper.price_unit, t.units.credits)}
           </p>
           <p className="mt-1 text-xs text-[var(--text-muted)]">{t.catalog.card.per1k}</p>
         </div>

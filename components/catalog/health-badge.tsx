@@ -1,5 +1,5 @@
 import { AlertTriangle, CircleCheck, CircleHelp, CircleX } from 'lucide-react';
-import type { Health } from '@/lib/contract/scrapers';
+import type { Health, HealthSource } from '@/lib/contract/scrapers';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import { Callout } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
@@ -52,8 +52,29 @@ export function HealthBadge({
  * Doc RF-CAT-02: el 🟡 se publica pero "con aviso visible". Esta es la unica
  * implementacion de ese aviso, para que diga lo mismo en todas las pantallas.
  */
-export function HealthWarning({ health, t }: { health: Health; t: Dictionary }) {
+export function HealthWarning({
+  health,
+  healthSource,
+  t,
+}: {
+  health: Health;
+  /** Ver healthSourceSchema: cambia el aviso, no el dato. */
+  healthSource: HealthSource;
+  t: Dictionary;
+}) {
   if (health === 'healthy') return null;
+
+  // Cuando la API no reporta salud, "no paso el chequeo" seria falso: no hay
+  // chequeo. Y decir "no se puede ejecutar" seria falso tambien, porque el
+  // backend si lo ejecuta. El aviso tiene que decir exactamente eso.
+  if (healthSource === 'unreported') {
+    return (
+      <Callout tone="warning">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <span>{t.health.unreportedWarning}</span>
+      </Callout>
+    );
+  }
 
   const tone = health === 'degraded' ? 'warning' : 'danger';
   const message =

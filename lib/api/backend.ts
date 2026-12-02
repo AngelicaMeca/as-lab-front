@@ -1,0 +1,482 @@
+import 'server-only';
+
+import {
+  scraperDetailSchema,
+  scraperSummarySchema,
+  type InputField,
+  type ScraperDetail,
+  type ScraperStatus,
+  type ScraperSummary,
+  type ScraperType,
+} from '@/lib/contract/scrapers';
+import { AsLabApiError } from '@/lib/contract/errors';
+
+/* ============================================================================
+   ADAPTADOR — API v1 DE as-lab-backend
+   ----------------------------------------------------------------------------
+   El backend real (D:\as-lab-backend, FastAPI, copia limpia de crawlos-backend)
+   NO es la API v2 del doc §10.2. Es la v1 de Crawlos renombrada, y tiene otra
+   forma, otros nombres y menos informacion. EP-5 y T-1.6 siguen abiertos.
+
+   Este archivo es el unico lugar donde vive esa diferencia. Traduce v1 -> el
+   contrato del front, y nada mas. Las reglas:
+
+     1. No inventa datos. Lo que la v1 no dice, viaja como `null`, `[]` o
+        `health_source: 'unreported'`, y la UI lo muestra como lo que es.
+     2. No arregla el backend en silencio. Cada hueco esta anotado abajo con
+        el ID de la tarea que lo cierra: eso es feedback para T-1.6, no un
+        parche nuestro (doc §12.1 y CLAUDE.md).
+     3. Cuando exista la v2, se borra este archivo entero. Ningun componente
+        lo importa: solo `lib/api/server.ts`.
+
+   ── Lo que la v1 SI da (publico, sin auth) ─────────────────────────────────
+     GET /api/v1/company/list-with-crawlers   catalogo agrupado por empresa
+     GET /api/v1/company/{company_id}/crawlers filas completas de crawler
+     GET /api/v1/crawler/get_by_slug/{slug}   detalle (input/output schema)
+     GET /api/v1/crawler/categories           categorias
+     GET /api/alive                           la API esta viva
+
+   ── Lo que la v1 NO da, y por que importa ──────────────────────────────────
+     · SALUD. La tabla `crawlers` no tiene ninguna columna de salud: solo
+       `active` (booleano). No hay 🟢🟡🔴⚪ ni fecha de verificacion. Es el
+       hueco mas grande, porque el principio 2 del doc (§1.2, "catalogo
+       honesto") se apoya entero en ese dato.           -> EP-2 / §11.6
+     · PROVEEDOR. `external_provider` existe en la tabla pero ningun endpoint
+       publico lo devuelve, ni el de lista ni el de detalle.   -> RF-CAT-06
+     · PRECIO EN USD. El precio esta en CREDITOS por registro
+       (`crawler_price_per_record`, CREDITS_NAME="AS Lab Credits"). Convertir
+       a dolares es responder la Q2 (modelo de negocio), que no es nuestra.
+     · ESTIMACION POR REST. `preview_run()` existe en run_service.py pero solo
+       esta expuesta por MCP, no por HTTP.                      -> T-1.6
+     · EJEMPLO DE OUTPUT. `get_crawler_by_slug_service` lee el ejemplo de
+       `extras/output_samples/<slug>.json`, carpeta que no existe en el repo.
+       Hoy vuelve vacio para todos.                        -> RF-CAT-04
+     · UN SOLO ENDPOINT DE LISTA COMPLETO. El slug solo viene de
+       list-with-crawlers; el tipo y el input_schema solo de
+       /company/{id}/crawlers. Por eso el catalogo hace las dos llamadas y las
+       une por `crawler_id`.                                    -> T-1.6
+     · PAGINACION POR CURSOR, `views`, `timeout_s`, `default_max_records`.
+   ========================================================================= */
+
+const API_URL = process.env.AS_LAB_API_URL;
+
+/** Cuantos segundos puede quedar cacheado el catalogo. RNF-REN-04. */
+const CATALOG_REVALIDATE_S = 300;
+
+/* ── Transporte ───────────────────────────────────────────────────────────── */
+
+/**
+ * Sobre de respuesta de la v1: `{ success, result, code, message, data, ... }`.
+ * Un error viene con `success: false` y el codigo HTTP real lo pone
+ * `error_status_middleware` del backend a partir del `code` del cuerpo.
+ */
+type Envelope<T> = {
+  success: boolean;
+  result?: string;
+  code?: number;
+  message?: string;
+  data: T;
+};
+
+async function v1<T>(path: string, revalidate?: number): Promise<T> {
+  if (!API_URL) throw new AsLabApiError('NO_API_URL', 'AS_LAB_API_URL no esta configurada.', 500);
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      headers: { accept: 'application/json' },
+      ...(revalidate === undefined ? { cache: 'no-store' } : { next: { revalidate } }),
+    });
+  } catch (cause) {
+    // Mensaje accionable, no "Internal error" (RNF-USA-03): lo mas probable en
+    // desarrollo es que el backend no este levantado.
+    throw new AsLabApiError(
+      'BACKEND_UNREACHABLE',
+      `No se pudo contactar la API en ${API_URL}. Verifica que as-lab-backend este corriendo.`,
+      503,
+      { cause: String(cause) },
+    );
+  }
+
+  const body = (await res.json().catch(() => null)) as Envelope<T> | null;
+
+  if (!res.ok || !body || body.success === false) {
+    throw new AsLabApiError(
+      'UPSTREAM_ERROR',
+      body?.message || `La API respondio ${res.status} en ${path}.`,
+      res.status === 200 ? 502 : res.status,
+      undefined,
+      res.headers.get('x-request-id') ?? undefined,
+    );
+  }
+
+  return body.data;
+}
+
+export async function backendAlive(): Promise<boolean> {
+  try {
+    await v1<unknown>('/api/alive');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ── Formas crudas de la v1 ───────────────────────────────────────────────── */
+
+/** `GET /api/v1/company/list-with-crawlers`, clave = company_name. */
+type V1CompanyMap = Record<
+  string,
+  {
+    company_id: number;
+    company_name: string;
+    company_description: string | null;
+    domain: string | null;
+    category: string | null;
+    logo: string | null;
+    acronym: string | null;
+    acronym_color: string | null;
+    scrapers: {
+      id: number;
+      name: string;
+      logo: string | null;
+      slug: string | null;
+      description: string | null;
+      price_per_record: number | null;
+      status: string;
+    }[];
+  }
+>;
+
+/** `GET /api/v1/company/{id}/crawlers` (schema ShowFrontCrawler). */
+type V1Crawler = {
+  crawler_id: number;
+  crawler_name: string;
+  crawler_description: string | null;
+  crawler_example: string | null;
+  company_id: number | null;
+  category_id: number | null;
+  crawlers_type: string | null;
+  input_schema: string | null;
+  output_schema: string | null;
+  output_sample: string | null;
+  curl: string | null;
+};
+
+/** `GET /api/v1/crawler/get_by_slug/{slug}`. */
+type V1Detail = {
+  crawler_id: number;
+  crawler_name: string;
+  crawler_description: string | null;
+  crawlers_type: string | null;
+  input_schema: Record<string, unknown> | null;
+  input_example: unknown;
+  output_schema: Record<string, unknown> | null;
+  output_sample: unknown;
+  curl: string | null;
+  price_per_record: number | string | null;
+};
+
+/* ── Traducciones ─────────────────────────────────────────────────────────── */
+
+/** La v1 serializa el enum CrawlerType como "PDP" | "Discovery". */
+function toType(raw: string | null | undefined): ScraperType {
+  return String(raw).toLowerCase() === 'discovery' ? 'discovery' : 'pdp';
+}
+
+/**
+ * Estado. La v1 solo distingue activo de inactivo, y `list-with-crawlers` ya
+ * filtra los inactivos. El caso de precio sin configurar se marca `draft`
+ * porque el propio backend se niega a correrlo: `get_runnable_crawler` tira
+ * "Crawler price is not configured". Un scraper que no se puede cobrar no
+ * esta a la venta.
+ */
+function toStatus(pricePerRecord: number | null): ScraperStatus {
+  if (pricePerRecord === null || pricePerRecord === 0) return 'draft';
+  return 'active';
+}
+
+/** Precio por 1.000 registros (doc §12.3) a partir del precio por registro. */
+function toPricePer1k(pricePerRecord: number | null): number {
+  if (!pricePerRecord) return 0;
+  return Math.round(pricePerRecord * 1000 * 1e4) / 1e4;
+}
+
+/** `jobs_to_not_include` -> "Jobs to not include". */
+function humanize(key: string): string {
+  const spaced = key.replace(/[_-]+/g, ' ').trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const INPUT_TYPES: Record<string, InputField['type']> = {
+  url: 'url',
+  string: 'string',
+  text: 'string',
+  // `country` es texto libre en la v1 (sin lista de valores): no hay enum que
+  // ofrecer sin inventarnos el catalogo de paises que el scraper acepta.
+  country: 'string',
+  number: 'number',
+  boolean: 'boolean',
+  date: 'date',
+  array: 'string_list',
+};
+
+/**
+ * `input_schema` de la v1: objeto { nombre: { type, required, tooltip,
+ * visibility_to_public, validation_rules } } (ADR-08).
+ *
+ * Los campos con `visibility_to_public: false` se descartan SIEMPRE, no solo
+ * para Bright Data como hace el backend en `filter_public_input_schema`: son
+ * campos internos (`discovery_input`, contadores) y mostrarlos invitaria al
+ * usuario a mandar algo que el scraper rechaza.
+ */
+function toInputFields(
+  schema: Record<string, unknown> | null,
+  /** `input_example` del detalle: valores reales, sirven de placeholder. */
+  example?: unknown,
+): InputField[] {
+  if (!schema) return [];
+
+  const sample =
+    Array.isArray(example) && example.length > 0 && typeof example[0] === 'object' && example[0] !== null
+      ? (example[0] as Record<string, unknown>)
+      : {};
+
+  const fields: InputField[] = [];
+
+  for (const [name, rawValue] of Object.entries(schema)) {
+    if (typeof rawValue !== 'object' || rawValue === null) continue;
+    const raw = rawValue as Record<string, unknown>;
+
+    if (raw.visibility_to_public === false) continue;
+
+    const tooltip = typeof raw.tooltip === 'string' && raw.tooltip.trim() ? raw.tooltip.trim() : undefined;
+    const exampleValue = sample[name];
+
+    // `validate_inputs` del backend lee `options`, asi que un campo con lista
+    // cerrada de valores es un enum aunque su `type` diga "string".
+    const options = Array.isArray(raw.options)
+      ? raw.options.map((o) => ({ value: String(o), label: String(o) }))
+      : undefined;
+
+    fields.push({
+      name,
+      label: humanize(name),
+      type: options ? 'enum' : (INPUT_TYPES[String(raw.type)] ?? 'unsupported'),
+      required: raw.required === true,
+      description: tooltip,
+      options,
+      placeholder:
+        typeof exampleValue === 'string' || typeof exampleValue === 'number'
+          ? String(exampleValue)
+          : undefined,
+    });
+  }
+
+  // Los requeridos primero: es el orden en el que alguien llena un formulario.
+  return fields.sort((a, b) => Number(b.required) - Number(a.required));
+}
+
+/**
+ * `output_schema` de la v1: { columna: { type, active, description, pii, ... } }.
+ * Las columnas con `active: false` no salen en el resultado, asi que no se
+ * prometen.
+ */
+function toOutputColumns(schema: Record<string, unknown> | null): { key: string; label: string }[] {
+  if (!schema) return [];
+  return Object.entries(schema)
+    .filter(([, v]) => !(typeof v === 'object' && v !== null && (v as Record<string, unknown>).active === false))
+    .map(([key]) => ({ key, label: humanize(key) }));
+}
+
+/**
+ * `output_sample` puede venir como un registro suelto, como lista de registros
+ * o como string vacio (el caso de hoy: la carpeta de ejemplos no existe en el
+ * repo del backend). La tabla del front espera filas.
+ */
+function toOutputExample(sample: unknown): Record<string, unknown>[] {
+  if (Array.isArray(sample)) return sample.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null);
+  if (sample && typeof sample === 'object') return [sample as Record<string, unknown>];
+  return [];
+}
+
+function oneLine(text: string | null | undefined, fallback: string): string {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  return clean || fallback;
+}
+
+/* ── Catalogo ─────────────────────────────────────────────────────────────── */
+
+export type BackendCatalog = {
+  summaries: ScraperSummary[];
+  categories: string[];
+  /** Para que el detalle pueda completar empresa, dominio y categoria. */
+  bySlug: Map<string, ScraperSummary>;
+};
+
+/**
+ * Arma el catalogo con las dos llamadas que hacen falta:
+ *
+ *   list-with-crawlers      -> slug, precio, empresa, dominio, categoria, logo
+ *   company/{id}/crawlers   -> tipo y input_schema (para "que necesita")
+ *
+ * La segunda es una por empresa (hoy ~14). Se hace porque el doc §12.3 pide
+ * que la tarjeta diga que necesita el scraper SIN abrir nada, y el endpoint de
+ * lista no trae los inputs. Las dos llamadas van cacheadas.
+ */
+export async function getBackendCatalog(): Promise<BackendCatalog> {
+  const companies = await v1<V1CompanyMap>('/api/v1/company/list-with-crawlers', CATALOG_REVALIDATE_S);
+  const entries = Object.values(companies ?? {});
+
+  const crawlerRows = await Promise.all(
+    entries.map(async (company) => {
+      try {
+        return await v1<V1Crawler[]>(`/api/v1/company/${company.company_id}/crawlers`, CATALOG_REVALIDATE_S);
+      } catch {
+        // Si una empresa falla, el resto del catalogo sigue sirviendo. Los
+        // scrapers de esa empresa quedan sin tipo ni inputs, no desaparecen.
+        return [] as V1Crawler[];
+      }
+    }),
+  );
+
+  const byId = new Map<number, V1Crawler>();
+  for (const rows of crawlerRows) for (const row of rows ?? []) byId.set(row.crawler_id, row);
+
+  const summaries: ScraperSummary[] = [];
+
+  for (const company of entries) {
+    for (const s of company.scrapers ?? []) {
+      // Sin slug no hay URL ni corrida posible: el front no lo puede usar.
+      if (!s.slug) continue;
+
+      const row = byId.get(s.id);
+      let inputSchema: Record<string, unknown> | null = null;
+      if (row?.input_schema) {
+        try {
+          inputSchema = JSON.parse(row.input_schema) as Record<string, unknown>;
+        } catch {
+          inputSchema = null;
+        }
+      }
+
+      const price = typeof s.price_per_record === 'number' ? s.price_per_record : null;
+
+      summaries.push(
+        scraperSummarySchema.parse({
+          slug: s.slug,
+          name: s.name,
+          company: company.company_name,
+          domain: company.domain ?? company.company_name,
+          category: company.category ?? 'Sin categoría',
+          type: toType(row?.crawlers_type),
+          summary: oneLine(s.description ?? company.company_description, s.name),
+          provider: null,
+          status: toStatus(price),
+          // La v1 no reporta salud. Ver healthSourceSchema.
+          health: 'unknown',
+          health_source: 'unreported',
+          health_checked_at: null,
+          price_per_1k_records: toPricePer1k(price),
+          price_unit: 'credits',
+          required_inputs: toInputFields(inputSchema)
+            .filter((f) => f.required)
+            .map((f) => f.label),
+          // `company_logo` de la v1 guarda un COLOR de marca ("#0A66C2"), no la
+          // URL de un logo: se usa con el acronimo. No hay URL de logo en la v1.
+          logo_url: null,
+          views: 0,
+        }),
+      );
+    }
+  }
+
+  // Sin salud que ordenar y sin `views`, el orden alfabetico por empresa es el
+  // unico que no finge un criterio de relevancia (RF-CAT-05 queda pendiente).
+  summaries.sort((a, b) => a.company.localeCompare(b.company) || a.name.localeCompare(b.name));
+
+  return {
+    summaries,
+    categories: [...new Set(summaries.map((s) => s.category))].sort(),
+    bySlug: new Map(summaries.map((s) => [s.slug, s])),
+  };
+}
+
+/* ── Detalle ──────────────────────────────────────────────────────────────── */
+
+export async function getBackendScraper(slug: string): Promise<ScraperDetail | null> {
+  let detail: V1Detail;
+  try {
+    detail = await v1<V1Detail>(`/api/v1/crawler/get_by_slug/${encodeURIComponent(slug)}`);
+  } catch (err) {
+    // La v1 contesta 500 con "ERROR fetching crawler" tanto si el slug no
+    // existe como si algo se rompio: no distingue. Tratarlo como "no existe"
+    // es lo menos malo, y queda anotado para T-1.6.
+    if (err instanceof AsLabApiError && (err.status === 404 || err.status === 500)) return null;
+    throw err;
+  }
+  if (!detail) return null;
+
+  // Empresa, dominio y categoria viven en el catalogo, no en este endpoint.
+  const { bySlug } = await getBackendCatalog();
+  const summary = bySlug.get(slug);
+
+  const price =
+    detail.price_per_record === null || detail.price_per_record === undefined
+      ? null
+      : Number(detail.price_per_record);
+
+  const inputFields = toInputFields(detail.input_schema, detail.input_example);
+
+  return scraperDetailSchema.parse({
+    slug,
+    name: detail.crawler_name,
+    company: summary?.company ?? detail.crawler_name,
+    domain: summary?.domain ?? '',
+    category: summary?.category ?? 'Sin categoría',
+    type: toType(detail.crawlers_type),
+    summary: oneLine(detail.crawler_description, detail.crawler_name),
+    provider: null,
+    status: toStatus(Number.isFinite(price) ? price : null),
+    health: 'unknown',
+    health_source: 'unreported',
+    health_checked_at: null,
+    price_per_1k_records: toPricePer1k(Number.isFinite(price) ? price : null),
+    price_unit: 'credits',
+    required_inputs: inputFields.filter((f) => f.required).map((f) => f.label),
+    logo_url: summary?.logo_url ?? null,
+    views: 0,
+
+    description: oneLine(detail.crawler_description, ''),
+    input_fields: inputFields,
+    output_columns: toOutputColumns(detail.output_schema),
+    output_example: toOutputExample(detail.output_sample),
+    source_repo: null,
+    external_url: null,
+    default_max_records: null,
+    timeout_s: null,
+  });
+}
+
+/* ── Corridas ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Techo de costo. Misma formula que `run_service.estimate_credits` del backend
+ * (registros x precio por registro, redondeo a entero), porque la v1 solo
+ * expone `preview_run()` por MCP y no por REST.
+ *
+ * El saldo viaja en `null`: sale de `GET /api/v1/usuario/user_credits_and_subscription`,
+ * que pide sesion, y AS Lab todavia no tiene login (EP-6). Afirmar "te alcanza"
+ * sin haber mirado el saldo seria inventarlo.
+ */
+export function estimateFromBackend(pricePer1k: number, maxRecords: number) {
+  const credits = Math.round((maxRecords * pricePer1k) / 1000);
+  return {
+    max_records: maxRecords,
+    max_cost: credits,
+    balance: null,
+    unit: 'credits' as const,
+    sufficient_balance: null,
+    computed_by: 'front' as const,
+  };
+}

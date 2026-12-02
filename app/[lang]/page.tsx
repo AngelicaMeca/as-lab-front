@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getScrapers } from '@/lib/api/server';
+import { isRunnable } from '@/lib/contract/scrapers';
 import { GradientText, IconTile, OrbField } from '@/components/brand/brand';
 import { ScraperCard } from '@/components/catalog/scraper-card';
 
@@ -29,8 +30,15 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
 
   const t = getDictionary(lang as Locale);
   const { data: scrapers } = await getScrapers();
-  const featured = scrapers.filter((s) => s.health === 'healthy').slice(0, 3);
-  const healthyCount = scrapers.filter((s) => s.health === 'healthy').length;
+
+  // "N scrapers verificados" solo se puede decir si la API reporta salud. Con
+  // la v1 no hay verificacion, asi que se cuenta lo unico que es cierto: los
+  // que estan publicados y se pueden correr.
+  const verifiedKnown = scrapers.some((s) => s.health_source === 'verified');
+  const featured = (verifiedKnown ? scrapers.filter((s) => s.health === 'healthy') : scrapers.filter(isRunnable)).slice(0, 3);
+  const count = verifiedKnown
+    ? scrapers.filter((s) => s.health === 'healthy').length
+    : scrapers.filter(isRunnable).length;
 
   return (
     <>
@@ -63,9 +71,13 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
             </Link>
 
             <span className="text-sm text-[var(--text-muted)]">
-              {lang === 'es'
-                ? `${healthyCount} scrapers verificados en el catalogo`
-                : `${healthyCount} verified scrapers in the catalog`}
+              {verifiedKnown
+                ? lang === 'es'
+                  ? `${count} scrapers verificados en el catálogo`
+                  : `${count} verified scrapers in the catalog`
+                : lang === 'es'
+                  ? `${count} scrapers publicados en el catálogo`
+                  : `${count} scrapers published in the catalog`}
             </span>
           </div>
         </div>

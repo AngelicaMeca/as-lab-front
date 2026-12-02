@@ -5,6 +5,10 @@
  * cada string del inglés chocaría contra el texto español exacto.
  */
 export const es = {
+  /** Unidades que la API puede usar para el precio. Ver priceUnitSchema. */
+  units: {
+    credits: 'créditos',
+  },
   nav: {
     catalog: 'Catálogo',
     pricing: 'Precios',
@@ -76,6 +80,8 @@ export const es = {
     degradedWarning:
       'Este scraper funciona pero tiene un problema conocido de calidad de datos. Revisá el detalle antes de usar los resultados.',
     brokenWarning: 'Este scraper está pausado porque dejó de funcionar. No se puede ejecutar.',
+    unreportedWarning:
+      'La API conectada todavía no reporta salud de scrapers: solo dice si está activo o pausado. Este scraper se puede ejecutar, pero nadie verificó que los datos salgan bien.',
     unknownWarning: 'Este scraper todavía no pasó la verificación de salud. No se puede ejecutar.',
   },
   detail: {
@@ -88,6 +94,8 @@ export const es = {
     source: 'Origen',
     sourceOwn: 'Scraper propio de AUTOScraping',
     sourceBrightData: 'Colector de Bright Data',
+    sourceUnknown: 'La API no informa el origen de este scraper.',
+    limitsUnknown: 'La API no define límites para este scraper.',
     limits: 'Límites',
     maxRecords: 'Registros por corrida (por defecto)',
     timeout: 'Tiempo máximo de corrida',
@@ -107,8 +115,15 @@ export const es = {
     signupCta: 'Crear cuenta gratis',
     close: 'Cerrar',
     oneLineperInput: 'Un valor por línea.',
+    booleanYes: 'Sí',
+    booleanNo: 'No',
+    unsupportedField: 'Este campo todavía no se puede cargar desde la web.',
+    estimateLocal: 'Calculado por AS Lab con el precio del catálogo: la API todavía no expone la estimación por HTTP.',
   },
   provisional: {
+    v1Label: 'Catálogo real, salud sin verificar',
+    v1Body:
+      'Los scrapers y los precios salen de la API real de AS Lab. Esa API todavía no reporta salud de scrapers (solo activo o pausado) ni los pausados, así que no podemos decirte qué está verificado. Los precios están en créditos, la unidad del backend; cuánto vale un crédito en dólares es parte del modelo de negocio todavía abierto. Las corridas necesitan cuenta y el login no está hecho.',
     label: 'Datos de demostración',
     body: 'La API v2 todavía no existe (EP-5). El catálogo y los precios que ves son fixtures con la salud real de la auditoría del 18/11/2026. Los precios son provisorios hasta que se cierre el modelo de negocio.',
   },

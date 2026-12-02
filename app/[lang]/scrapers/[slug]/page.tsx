@@ -9,7 +9,7 @@ import { isRunnable } from '@/lib/contract/scrapers';
 import { HealthBadge, HealthWarning } from '@/components/catalog/health-badge';
 import { OutputTable } from '@/components/catalog/output-table';
 import { Badge } from '@/components/ui/primitives';
-import { formatRelative, formatUsd } from '@/lib/utils';
+import { formatPrice, formatRelative } from '@/lib/utils';
 
 export async function generateMetadata({
   params,
@@ -77,23 +77,30 @@ export default async function ScraperDetailPage({
             <span className="font-mono">{scraper.domain}</span>
             <span aria-hidden>·</span>
             <span>{scraper.category}</span>
-            <span aria-hidden>·</span>
-            <span>
-              {t.health.checked} {formatRelative(scraper.health_checked_at, lang as Locale)}
-            </span>
+            {/* "Verificado hace X" solo se dice si alguien verifico algo. Con la
+                v1 no hay chequeo de salud, asi que esta linea no aparece en vez
+                de mostrar "Verificado nunca". */}
+            {scraper.health_source === 'verified' && (
+              <>
+                <span aria-hidden>·</span>
+                <span>
+                  {t.health.checked} {formatRelative(scraper.health_checked_at, lang as Locale)}
+                </span>
+              </>
+            )}
           </p>
         </div>
 
         <div className="text-right">
           <p className="text-2xl font-semibold leading-none text-[var(--text-strong)]">
-            {formatUsd(scraper.price_per_1k_records_usd)}
+            {formatPrice(scraper.price_per_1k_records, scraper.price_unit, t.units.credits)}
           </p>
           <p className="mt-1 text-xs text-[var(--text-muted)]">{t.catalog.card.per1k}</p>
         </div>
       </header>
 
       <div className="mt-6">
-        <HealthWarning health={scraper.health} t={t} />
+        <HealthWarning health={scraper.health} healthSource={scraper.health_source} t={t} />
       </div>
 
       {/* ── Que extrae ───────────────────────────────────────────────────── */}
@@ -137,9 +144,16 @@ export default async function ScraperDetailPage({
       <section className="mt-10 grid gap-6 sm:grid-cols-2">
         <div>
           <h2 className="text-lg font-semibold text-[var(--text-strong)]">{t.detail.source}</h2>
+          {/* RF-CAT-06 pide origen trazable. La v1 guarda `external_provider`
+              en la tabla pero ningun endpoint publico lo devuelve, asi que se
+              dice que no se sabe en vez de adivinar entre propio y Bright Data. */}
           <p className="mt-2 flex items-center gap-2 text-sm text-[var(--text)]">
             <Database className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
-            {scraper.provider === 'own' ? t.detail.sourceOwn : t.detail.sourceBrightData}
+            {scraper.provider === 'own'
+              ? t.detail.sourceOwn
+              : scraper.provider === 'brightdata'
+                ? t.detail.sourceBrightData
+                : t.detail.sourceUnknown}
           </p>
 
           {scraper.source_repo && (
@@ -167,20 +181,30 @@ export default async function ScraperDetailPage({
         <div>
           <h2 className="text-lg font-semibold text-[var(--text-strong)]">{t.detail.limits}</h2>
           <dl className="mt-2 space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <Hash className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
-              <dt className="text-[var(--text-muted)]">{t.detail.maxRecords}:</dt>
-              <dd className="font-mono text-[var(--text-strong)]">
-                {scraper.default_max_records.toLocaleString(lang === 'es' ? 'es-AR' : 'en-US')}
-              </dd>
-            </div>
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
-              <dt className="text-[var(--text-muted)]">{t.detail.timeout}:</dt>
-              <dd className="font-mono text-[var(--text-strong)]">
-                {Math.round(scraper.timeout_s / 60)} min
-              </dd>
-            </div>
+            {/* La v1 no define limite ni timeout por scraper. Se omite la fila
+                en vez de inventar un numero que el cliente podria tomar como
+                un compromiso. */}
+            {scraper.default_max_records !== null && (
+              <div className="flex items-center gap-2">
+                <Hash className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
+                <dt className="text-[var(--text-muted)]">{t.detail.maxRecords}:</dt>
+                <dd className="font-mono text-[var(--text-strong)]">
+                  {scraper.default_max_records.toLocaleString(lang === 'es' ? 'es-AR' : 'en-US')}
+                </dd>
+              </div>
+            )}
+            {scraper.timeout_s !== null && (
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
+                <dt className="text-[var(--text-muted)]">{t.detail.timeout}:</dt>
+                <dd className="font-mono text-[var(--text-strong)]">
+                  {Math.round(scraper.timeout_s / 60)} min
+                </dd>
+              </div>
+            )}
+            {scraper.default_max_records === null && scraper.timeout_s === null && (
+              <p className="text-[var(--text-muted)]">{t.detail.limitsUnknown}</p>
+            )}
           </dl>
         </div>
       </section>
@@ -197,7 +221,12 @@ export default async function ScraperDetailPage({
           >
             {t.catalog.card.try}
           </Link>
-          <Badge>{scraper.views.toLocaleString(lang === 'es' ? 'es-AR' : 'en-US')} {lang === 'es' ? 'vistas' : 'views'}</Badge>
+          {scraper.views > 0 && (
+            <Badge>
+              {scraper.views.toLocaleString(lang === 'es' ? 'es-AR' : 'en-US')}{' '}
+              {lang === 'es' ? 'vistas' : 'views'}
+            </Badge>
+          )}
         </div>
       )}
     </article>

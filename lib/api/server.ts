@@ -10,6 +10,7 @@ import {
 import { runEstimateSchema, runSchema, type CreateRun, type Run, type RunEstimate } from '@/lib/contract/runs';
 import { AsLabApiError, apiErrorSchema } from '@/lib/contract/errors';
 import { scraperFixtures } from './fixtures';
+import { estimateFromBackend, getBackendCatalog, getBackendScraper } from './backend';
 
 /* ============================================================================
    BFF — LA UNICA PUERTA A LA API v2
@@ -21,20 +22,45 @@ import { scraperFixtures } from './fixtures';
    cliente importa este modulo, el build falla. No es una convencion que haya
    que recordar, es un error de compilacion.
 
-   Dos modos:
-     - FIXTURES  (hoy): no hay API v2 todavia (EP-5). Devuelve datos locales.
-     - PROXY     (cuando T-1.6 cierre el contrato): reenvia a la API real con
-                 la API key desde el entorno del servidor.
+   Tres modos, y el unico que decide es el entorno:
 
-   Cambiar de modo es cambiar variables de entorno. Ningun componente se toca.
+     - FIXTURES  AS_LAB_USE_FIXTURES=1 o sin AS_LAB_API_URL.
+                 Datos locales con la salud real de la auditoria del 18/11/2026.
+     - BACKEND   AS_LAB_API_MODE=v1 (lo que hay hoy: D:s-lab-backend).
+                 La API real, que NO es la v2 del doc §10.2 sino la v1 de
+                 Crawlos renombrada. La traduccion vive entera en
+                 `lib/api/backend.ts`, con cada hueco anotado.
+     - PROXY     AS_LAB_API_MODE=v2, cuando EP-5 y T-1.6 existan. Reenvia tal
+                 cual y valida contra el contrato.
+
+   Ningun componente se toca al cambiar de modo: todos consumen las funciones
+   de este archivo y el contrato de `lib/contract/*`.
    ========================================================================= */
 
 const API_URL = process.env.AS_LAB_API_URL;
 const API_KEY = process.env.AS_LAB_API_KEY;
 const FORCE_FIXTURES = process.env.AS_LAB_USE_FIXTURES === '1';
+/** 'v1' = as-lab-backend (lo que existe). 'v2' = la API del doc §10.2. */
+const API_MODE = process.env.AS_LAB_API_MODE === 'v2' ? 'v2' : 'v1';
+
+export type ApiMode = 'fixtures' | 'backend-v1' | 'api-v2';
+
+export function apiMode(): ApiMode {
+  if (FORCE_FIXTURES || !API_URL) return 'fixtures';
+  return API_MODE === 'v2' ? 'api-v2' : 'backend-v1';
+}
 
 export function usingFixtures(): boolean {
-  return FORCE_FIXTURES || !API_URL;
+  return apiMode() === 'fixtures';
+}
+
+/**
+ * Si la API conectada reporta salud de scrapers. La v1 no tiene columna de
+ * salud (solo `active`), asi que la UI tiene que avisarlo en vez de mostrar
+ * un catalogo gris sin explicacion. Ver healthSourceSchema y EP-2.
+ */
+export function healthIsReported(): boolean {
+  return apiMode() !== 'backend-v1';
 }
 
 /** Latencia simulada para que los estados de carga se vean en desarrollo. */
@@ -104,6 +130,13 @@ function toSummary(s: ScraperDetail): ScraperSummary {
  * que nunca lo tuvimos. Lo que no se puede es ejecutarlos (RF-CAT-02).
  */
 export async function getScrapers(query: CatalogQuery = {}): Promise<ScraperList> {
+  if (apiMode() === 'backend-v1') {
+    // La v1 no filtra ni pagina en servidor: el filtrado vive en el cliente
+    // (CatalogBrowser) sobre la lista completa, como ya lo hacia con fixtures.
+    const { summaries } = await getBackendCatalog();
+    return scraperListSchema.parse({ data: summaries, next_cursor: null });
+  }
+
   if (!usingFixtures()) {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v) params.set(k, v);
@@ -137,6 +170,8 @@ export async function getScrapers(query: CatalogQuery = {}): Promise<ScraperList
 }
 
 export async function getScraper(slug: string): Promise<ScraperDetail | null> {
+  if (apiMode() === 'backend-v1') return getBackendScraper(slug);
+
   if (!usingFixtures()) {
     try {
       return await apiFetch(`/scrapers/${encodeURIComponent(slug)}`, scraperDetailSchema);
@@ -153,6 +188,11 @@ export async function getScraper(slug: string): Promise<ScraperDetail | null> {
 
 /** Las categorias y tipos que realmente existen en el catalogo, para los filtros. */
 export async function getCatalogFacets(): Promise<{ categories: string[] }> {
+  if (apiMode() === 'backend-v1') {
+    const { categories } = await getBackendCatalog();
+    return { categories };
+  }
+
   if (!usingFixtures()) {
     // El endpoint GET /categories del doc §10.2 cubre esto cuando exista.
     const list = await getScrapers();
@@ -168,6 +208,12 @@ export async function getCatalogFacets(): Promise<{ categories: string[] }> {
  * el cobro real es min(registros reales, limite) x precio (RF-CRE-02).
  */
 export async function estimateRun(slug: string, maxRecords: number): Promise<RunEstimate> {
+  if (apiMode() === 'backend-v1') {
+    const scraper = await getBackendScraper(slug);
+    if (!scraper) throw new AsLabApiError('NOT_FOUND', 'Ese scraper no existe.', 404);
+    return runEstimateSchema.parse(estimateFromBackend(scraper.price_per_1k_records, maxRecords));
+  }
+
   if (!usingFixtures()) {
     return apiFetch('/runs/estimate', runEstimateSchema, {
       method: 'POST',
@@ -179,19 +225,36 @@ export async function estimateRun(slug: string, maxRecords: number): Promise<Run
   const scraper = scraperFixtures.find((s) => s.slug === slug);
   if (!scraper) throw new AsLabApiError('NOT_FOUND', 'Ese scraper no existe.', 404);
 
-  const maxCost = (maxRecords / 1000) * scraper.price_per_1k_records_usd;
+  const maxCost = (maxRecords / 1000) * scraper.price_per_1k_records;
   // Saldo de demostracion. El saldo real sale de GET /billing/balance (EP-6).
   const balance = 25;
 
   return runEstimateSchema.parse({
     max_records: maxRecords,
-    max_cost_usd: Math.round(maxCost * 100) / 100,
-    balance_usd: balance,
+    max_cost: Math.round(maxCost * 100) / 100,
+    balance,
+    unit: scraper.price_unit,
     sufficient_balance: maxCost <= balance,
+    computed_by: 'api',
   });
 }
 
 export async function createRun(payload: CreateRun): Promise<Run> {
+  if (apiMode() === 'backend-v1') {
+    // `POST /api/v1/crawler/run` EXISTE y funciona, pero pide un JWT de
+    // usuario (`Security(get_current_active_user, scopes=["client"])`) y AS Lab
+    // todavia no tiene login: eso es EP-6 / T-7.2. Un PAT no sirve: la v1 solo
+    // lo acepta en /mcp.
+    //
+    // No se manda la corrida sin sesion: el backend reservaria creditos de un
+    // usuario que no es el que esta mirando la pantalla.
+    throw new AsLabApiError(
+      'AUTH_REQUIRED',
+      'La corrida se lanza con tu cuenta y AS Lab todavia no tiene login (EP-6). El catalogo, el formulario, la validacion y el costo maximo ya salen de la API real.',
+      401,
+    );
+  }
+
   if (!usingFixtures()) {
     return apiFetch('/runs', runSchema, {
       method: 'POST',
