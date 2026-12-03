@@ -21,15 +21,22 @@ import { logoutAction } from '@/lib/auth/actions';
 const SITE_URL = 'https://autoscraping.com';
 
 /** Lo que el navbar necesita saber de la sesion: nada mas que esto. */
-export type NavSession = {
-  email: string;
-  credits: number | null;
-  /**
-   * `active`   la sesion sirve. `credits` puede ser null si esta API no lo reporta.
-   * `rejected` la API devolvio 401/403: el token ya no vale y hay que volver a entrar.
-   */
-  state: 'active' | 'rejected';
-};
+/**
+ * Lo que el navbar necesita saber de la sesion: nada mas que esto.
+ *
+ * Es una union y no un objeto con campos opcionales para que no exista el
+ * estado imposible "sesion caducada con email y saldo": cuando la sesion no
+ * sirve, no hay nada que mostrar mas que el aviso y la salida.
+ *
+ * `expired` cubre los dos caminos por los que una sesion deja de servir, y los
+ * junta porque para la persona son el mismo hecho con el mismo remedio:
+ *   · el `exp` del token ya paso, o
+ *   · la API devolvio 401/403 (cambio de contrasena, cuenta desactivada),
+ *     que es lo UNICO que el front puede saber de esos dos casos.
+ */
+export type NavSession =
+  | { state: 'active'; email: string; credits: number | null }
+  | { state: 'expired' };
 
 export function Navbar({
   t,
@@ -70,7 +77,7 @@ export function Navbar({
             <Link
               href={`/${otherLang}`}
               className="rounded px-2 py-1 text-xs font-medium uppercase text-white/70 transition-colors hover:text-white"
-              aria-label={otherLang === 'en' ? 'Switch to English' : 'Cambiar a espanol'}
+              aria-label={otherLang === 'en' ? 'Switch to English' : 'Cambiar a español'}
             >
               {otherLang}
             </Link>
@@ -95,14 +102,14 @@ export function Navbar({
                  donde alguien puede ver su saldo, y antes desaparecia entero
                  abajo de 640px. */
               <div className="flex items-center gap-1.5 sm:gap-2">
-                {session.state === 'rejected' ? (
+                {session.state === 'expired' ? (
                   /* La cookie no se puede borrar al renderizar, asi que se dice
                      lo que paso y el boton de salir —que es lo que lo arregla—
                      queda al lado. Callarlo dejaria a alguien clickeando una
                      pantalla muerta: el `exp` del token todavia esta en el
                      futuro, asi que por el token el front no se enteraria. */
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-health-degraded/40 bg-health-degraded/15 px-3 py-1 text-xs font-medium text-white">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-health-degraded" aria-hidden />
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--callout-warning-icon)]" aria-hidden />
                     {t.session.expired}
                   </span>
                 ) : (

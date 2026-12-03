@@ -8,7 +8,7 @@ import {
   type ScraperSummary,
 } from '@/lib/contract/scrapers';
 import { runEstimateSchema, runSchema, type CreateRun, type Run, type RunEstimate } from '@/lib/contract/runs';
-import { AsLabApiError, apiErrorSchema } from '@/lib/contract/errors';
+import { AsLabApiError, apiErrorSchema, ERR } from '@/lib/contract/errors';
 import { scraperFixtures } from './fixtures';
 import { estimateFromBackend, getBackendCatalog, getBackendScraper, getUserCreditsV1, loginV1 } from './backend';
 
@@ -101,7 +101,7 @@ async function apiFetch<T>(path: string, schema: { parse: (v: unknown) => T }, i
         parsed.data.error.request_id,
       );
     }
-    throw new AsLabApiError('UPSTREAM_ERROR', `La API v2 respondio ${res.status}.`, res.status);
+    throw new AsLabApiError(ERR.UPSTREAM_ERROR, `La API v2 respondio ${res.status}.`, res.status);
   }
 
   return schema.parse(body);
@@ -210,7 +210,7 @@ export async function getCatalogFacets(): Promise<{ categories: string[] }> {
 export async function estimateRun(slug: string, maxRecords: number, token?: string): Promise<RunEstimate> {
   if (apiMode() === 'backend-v1') {
     const scraper = await getBackendScraper(slug);
-    if (!scraper) throw new AsLabApiError('NOT_FOUND', 'Ese scraper no existe.', 404);
+    if (!scraper) throw new AsLabApiError(ERR.NOT_FOUND, 'Ese scraper no existe.', 404);
 
     // Con sesion, el saldo sale de la API. Sin sesion viaja `null`, y el panel
     // dice "no sabemos tu saldo" en vez de afirmar que alcanza.
@@ -246,7 +246,7 @@ export async function estimateRun(slug: string, maxRecords: number, token?: stri
 
   await fixtureDelay();
   const scraper = scraperFixtures.find((s) => s.slug === slug);
-  if (!scraper) throw new AsLabApiError('NOT_FOUND', 'Ese scraper no existe.', 404);
+  if (!scraper) throw new AsLabApiError(ERR.NOT_FOUND, 'Ese scraper no existe.', 404);
 
   const maxCost = (maxRecords / 1000) * scraper.price_per_1k_records;
 
@@ -286,7 +286,7 @@ export async function createRun(payload: CreateRun): Promise<Run> {
     // reservaria creditos de verdad de una cuenta de verdad, y el front no
     // sabria mostrar que paso despues.
     throw new AsLabApiError(
-      'AUTH_REQUIRED',
+      ERR.AUTH_REQUIRED,
       'Todavia no se pueden lanzar corridas desde AS Lab: falta el lanzamiento contra la API (T-7.2). El catalogo, el formulario, la validacion, el costo maximo y tu saldo ya salen de la API real.',
       401,
     );
@@ -303,7 +303,7 @@ export async function createRun(payload: CreateRun): Promise<Run> {
   // Sin EP-5 no hay donde lanzar nada. Devolver una corrida falsa en QUEUED
   // seria mentirle al usuario: la UI mostraria progreso de algo que no corre.
   throw new AsLabApiError(
-    'NOT_IMPLEMENTED',
+    ERR.NOT_IMPLEMENTED,
     'Todavia no se pueden ejecutar corridas: la API v2 (EP-5) no esta lista. El formulario y la validacion ya funcionan.',
     501,
   );
@@ -326,7 +326,7 @@ export async function createRun(payload: CreateRun): Promise<Run> {
 export async function loginWithPassword(email: string, password: string): Promise<string> {
   if (apiMode() === 'fixtures') {
     throw new AsLabApiError(
-      'NOT_IMPLEMENTED',
+      ERR.NOT_IMPLEMENTED,
       'No hay API contra la que iniciar sesion: AS Lab esta corriendo con datos de demostracion. Configura AS_LAB_API_URL para entrar con tu cuenta.',
       501,
     );
@@ -336,7 +336,7 @@ export async function loginWithPassword(email: string, password: string): Promis
 
   // La v2 del §10.2 todavia no define su endpoint de sesion. Cuando lo haga,
   // va aca, y ni la action ni la pantalla de login cambian.
-  throw new AsLabApiError('NOT_IMPLEMENTED', 'El login contra la API v2 todavia no esta definido.', 501);
+  throw new AsLabApiError(ERR.NOT_IMPLEMENTED, 'El login contra la API v2 todavia no esta definido.', 501);
 }
 
 /**

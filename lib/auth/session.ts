@@ -92,14 +92,50 @@ export function readToken(token: string): Session | null {
  * La sesion de quien esta pidiendo esta pagina, o `null`.
  *
  * Un token vencido se trata como "sin sesion": mandarlo al backend solo
- * conseguiria un 401 y un mensaje confuso. La cookie vencida la limpia el
- * navegador solo (tiene `maxAge`), asi que aca no hay nada que borrar.
+ * conseguiria un 401 y un mensaje confuso.
  */
 export async function getSession(): Promise<Session | null> {
+  const status = await getSessionStatus();
+  return status.state === 'active' ? status.session : null;
+}
+
+/**
+ * Lo mismo, pero distinguiendo "nunca entro" de "entro y se le vencio".
+ *
+ * Hace falta porque `getSession()` devuelve `null` en los dos casos, y para la
+ * persona NO son lo mismo: a quien se le vencio la sesion, el navbar le volvia
+ * a decir "Entrar" sin ninguna explicacion y aterrizaba en el login sin saber
+ * que la habian echado. Una pantalla que cambia sola y no dice por que se
+ * siente como un error del sitio.
+ *
+ * `expired` se detecta porque la cookie TODAVIA esta pero el `exp` ya paso.
+ * Cuanto dura la sesion lo decide `ACCESS_TOKEN_EXPIRES_IN` del backend, que
+ * es una de las preguntas abiertas del diseno: mas razon para avisar en vez de
+ * asumir que nadie se va a topar con esto.
+ */
+export type SessionStatus =
+  | { state: 'none' }
+  | { state: 'expired' }
+  | { state: 'active'; session: Session };
+
+export async function getSessionStatus(): Promise<SessionStatus> {
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE)?.value;
-  if (!raw) return null;
-  return readToken(raw);
+  if (!raw) return { state: 'none' };
+
+  const session = readToken(raw);
+  if (session) return { state: 'active', session };
+
+  // Hay cookie pero `readToken` la rechazo. Si el unico motivo es que vencio,
+  // es `expired`; si esta corrupta o manipulada, es como no tener nada.
+  return hasExpiredPayload(raw) ? { state: 'expired' } : { state: 'none' };
+}
+
+/** `true` solo si el token se puede leer y su `exp` ya paso. */
+function hasExpiredPayload(token: string): boolean {
+  const payload = decodePayload(token);
+  const exp = payload?.exp;
+  return typeof exp === 'number' && Number.isFinite(exp) && exp * 1000 <= Date.now();
 }
 
 /**

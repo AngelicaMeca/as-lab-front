@@ -9,7 +9,7 @@ import {
   type ScraperSummary,
   type ScraperType,
 } from '@/lib/contract/scrapers';
-import { AsLabApiError } from '@/lib/contract/errors';
+import { AsLabApiError, ERR } from '@/lib/contract/errors';
 
 /* ============================================================================
    ADAPTADOR — API v1 DE as-lab-backend
@@ -150,7 +150,7 @@ type V1Options = {
 };
 
 async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
-  if (!API_URL) throw new AsLabApiError('NO_API_URL', 'AS_LAB_API_URL no esta configurada.', 500);
+  if (!API_URL) throw new AsLabApiError(ERR.NO_API_URL, 'AS_LAB_API_URL no esta configurada.', 500);
 
   const { revalidate, token, method = 'GET', body } = opts;
 
@@ -181,7 +181,7 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
     // se ata al metodo y no a la buena intencion de quien llama.
     if (method !== 'GET') {
       logUnreachable(path, first);
-      throw new AsLabApiError('BACKEND_UNREACHABLE', UNREACHABLE_MESSAGE, 503);
+      throw new AsLabApiError(ERR.BACKEND_UNREACHABLE, UNREACHABLE_MESSAGE, 503);
     }
     // Un reintento, y uno solo. Por el tunel SSH se cae alguna conexion suelta
     // y un GET de catalogo es idempotente, asi que repetirlo no tiene costo.
@@ -190,7 +190,7 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
       res = await once();
     } catch (cause) {
       logUnreachable(path, cause);
-      throw new AsLabApiError('BACKEND_UNREACHABLE', UNREACHABLE_MESSAGE, 503);
+      throw new AsLabApiError(ERR.BACKEND_UNREACHABLE, UNREACHABLE_MESSAGE, 503);
     }
   }
 
@@ -205,7 +205,7 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
   // fallo, una sesion muerta se ve igual que una viva para siempre.
   if (token && (res.status === 401 || res.status === 403)) {
     throw new AsLabApiError(
-      'SESSION_REJECTED',
+      ERR.SESSION_REJECTED,
       'La API rechazo la sesion. Volve a iniciar sesion.',
       res.status,
       undefined,
@@ -215,7 +215,7 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
 
   if (!res.ok || !payload || payload.success === false) {
     throw new AsLabApiError(
-      'UPSTREAM_ERROR',
+      ERR.UPSTREAM_ERROR,
       payload?.message || `La API respondio ${res.status} en ${path}.`,
       res.status === 200 ? 502 : res.status,
       undefined,
@@ -634,7 +634,7 @@ export function estimateFromBackend(pricePer1k: number, maxRecords: number, bala
  * Nunca se loguea la contrasena, ni el token, ni el cuerpo de la respuesta.
  */
 export async function loginV1(email: string, password: string): Promise<string> {
-  if (!API_URL) throw new AsLabApiError('NO_API_URL', 'AS_LAB_API_URL no esta configurada.', 500);
+  if (!API_URL) throw new AsLabApiError(ERR.NO_API_URL, 'AS_LAB_API_URL no esta configurada.', 500);
 
   const form = new URLSearchParams({ email, password });
 
@@ -653,7 +653,7 @@ export async function loginV1(email: string, password: string): Promise<string> 
   } catch (cause) {
     // Sin reintento: un POST de login no se repite solo.
     logUnreachable('/api/auth/', cause);
-    throw new AsLabApiError('BACKEND_UNREACHABLE', UNREACHABLE_MESSAGE, 503);
+    throw new AsLabApiError(ERR.BACKEND_UNREACHABLE, UNREACHABLE_MESSAGE, 503);
   }
 
   const payload = (await res.json().catch(() => null)) as
@@ -674,12 +674,12 @@ export async function loginV1(email: string, password: string): Promise<string> 
   if (res.status === 400 || bodySaysBadRequest) {
     // El unico caso que la UI trata distinto, y con un solo mensaje porque el
     // backend no distingue. `INVALID_CREDENTIALS` es nuestro codigo, no suyo.
-    throw new AsLabApiError('INVALID_CREDENTIALS', 'Email o contrasena incorrectos.', 400);
+    throw new AsLabApiError(ERR.INVALID_CREDENTIALS, 'Email o contrasena incorrectos.', 400);
   }
 
   if (!res.ok || !payload) {
     throw new AsLabApiError(
-      'UPSTREAM_ERROR',
+      ERR.UPSTREAM_ERROR,
       payload?.message || `La API respondio ${res.status} al iniciar sesion.`,
       res.status === 200 ? 502 : res.status,
       undefined,
@@ -690,7 +690,7 @@ export async function loginV1(email: string, password: string): Promise<string> 
   if (typeof payload.access_token !== 'string' || !payload.access_token) {
     // 200 sin token: la API cambio de forma. Falla aca con un mensaje claro en
     // vez de dejar una sesion vacia que rompe tres pantallas mas adelante.
-    throw new AsLabApiError('UPSTREAM_ERROR', 'La API no devolvio un token al iniciar sesion.', 502);
+    throw new AsLabApiError(ERR.UPSTREAM_ERROR, 'La API no devolvio un token al iniciar sesion.', 502);
   }
 
   return payload.access_token;

@@ -110,8 +110,6 @@ export const es = {
     estimateHelp: 'Es un techo. Se cobra solo lo que la corrida realmente obtiene.',
     submit: 'Ejecutar corrida',
     submitting: 'Lanzando...',
-    requiresAccount: 'Necesitás una cuenta para ejecutar una corrida.',
-    signupCta: 'Crear cuenta gratis',
     close: 'Cerrar',
     oneLineperInput: 'Un valor por línea.',
     booleanYes: 'Sí',
@@ -140,12 +138,17 @@ export const es = {
       'Ejecutar scrapers con tu cuenta.',
       'Ver tu saldo real de créditos, no una estimación.',
     ],
+    expiredNotice:
+      'Tu sesión caducó. Volvé a entrar para seguir donde estabas.',
+    forgotPassword:
+      '¿Ya tenés cuenta y te olvidaste la contraseña? Escribinos y te la reseteamos.',
     fixturesNotice:
       'AS Lab está corriendo con datos de demostración: no hay ninguna API contra la que iniciar sesión. El catálogo se puede recorrer igual.',
     noAccountTitle: 'Todavía no hay registro abierto',
     noAccountBody:
       'Las cuentas de AS Lab las damos de alta nosotros, una por una. Escribinos y la activamos.',
     noAccountCta: 'Pedir una cuenta',
+    newTab: '(se abre en una pestaña nueva)',
     browseTitle: 'El catálogo se ve sin entrar',
     browseBody: 'Podés recorrer los scrapers, ver qué devuelven y cuánto cuestan sin cuenta.',
     browseCta: 'Ver el catálogo',

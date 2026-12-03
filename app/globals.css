@@ -80,6 +80,21 @@
     --accent: var(--color-brand-violet);
     --accent-contrast: #ffffff;
     --focus-ring: var(--color-brand-violet);
+
+    /* ── Avisos (Callout) ───────────────────────────────────────────────────
+       Van como tokens y no como opacidades fijas en el componente porque la
+       calibracion que funciona sobre blanco NO funciona sobre navy: un tinte
+       al 10% sobre una superficie clara se ve, y sobre una oscura da una caja
+       apenas mas calida que el fondo. Con tokens, el Callout no sabe en que
+       zona esta y cada zona dice como se ve un error.
+       El icono tiene su propio token porque WCAG 1.4.11 le pide 3:1 como
+       grafico informativo, y el rojo de estado no lo alcanza sobre navy. */
+    --callout-warning-bg: color-mix(in oklab, var(--color-health-degraded) 10%, transparent);
+    --callout-warning-border: color-mix(in oklab, var(--color-health-degraded) 35%, transparent);
+    --callout-warning-icon: var(--color-health-degraded);
+    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 10%, transparent);
+    --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 35%, transparent);
+    --callout-danger-icon: var(--color-health-broken);
   }
 
   /* Zona publica: se pinta oscura a proposito, con los tokens de marca. */
@@ -91,6 +106,16 @@
     --text-strong: #ffffff;
     --text: color-mix(in oklab, white 86%, transparent);
     --text-muted: color-mix(in oklab, white 58%, transparent);
+
+    /* Sobre navy hace falta mas tinte, mas borde, y un icono mas claro: el
+       rojo de estado puro queda cerca de 2,5:1 contra esta superficie y el
+       aviso de error terminaba siendo la senal mas debil de la pantalla. */
+    --callout-warning-bg: color-mix(in oklab, var(--color-health-degraded) 22%, transparent);
+    --callout-warning-border: color-mix(in oklab, var(--color-health-degraded) 60%, transparent);
+    --callout-warning-icon: color-mix(in oklab, var(--color-health-degraded) 45%, white);
+    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 22%, transparent);
+    --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 60%, transparent);
+    --callout-danger-icon: color-mix(in oklab, var(--color-health-broken) 40%, white);
   }
 
   .dark {

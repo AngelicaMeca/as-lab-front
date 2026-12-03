@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { AlertTriangle, LogIn } from 'lucide-react';
 import { loginAction, type LoginState } from '@/lib/auth/actions';
-import { Button, Callout, Input, Label } from '@/components/ui/primitives';
+import { Button, Callout, CalloutIcon, Input, Label } from '@/components/ui/primitives';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
 
@@ -52,7 +52,7 @@ export function LoginForm({
           navega por campos escucha "invalido" sin saber por que. */}
       {state && (
         <Callout tone="danger" className="items-start">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-health-broken" aria-hidden />
+          <CalloutIcon tone="danger" icon={AlertTriangle} />
           <p id={ERROR_ID} role="alert">
             {t.auth.errors[state.error]}
           </p>
@@ -61,6 +61,9 @@ export function LoginForm({
 
       <div className="space-y-1.5">
         <Label htmlFor="email">{t.auth.emailLabel}</Label>
+        {/* Sin `autoFocus`: se come el encabezado para quien usa lector de
+            pantalla o zoom, y esta pantalla tiene tres cosas que decir antes
+            del formulario. */}
         <Input
           id="email"
           name="email"
@@ -68,7 +71,6 @@ export function LoginForm({
           autoComplete="email"
           placeholder={t.auth.emailPlaceholder}
           required
-          autoFocus
           defaultValue={emailBack}
           aria-invalid={state?.error === 'invalid_email' || undefined}
           aria-describedby={state ? ERROR_ID : undefined}

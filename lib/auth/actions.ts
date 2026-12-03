@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { loginWithPassword } from '@/lib/api/server';
-import { AsLabApiError } from '@/lib/contract/errors';
+import { AsLabApiError, ERR } from '@/lib/contract/errors';
 import { defaultLocale, isLocale, type Locale } from '@/lib/i18n/config';
 import { clearSessionCookie, setSessionCookie } from './session';
 
@@ -111,9 +111,9 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     token = await loginWithPassword(parsed.data.email, parsed.data.password);
   } catch (err) {
     if (err instanceof AsLabApiError) {
-      if (err.code === 'INVALID_CREDENTIALS') return { error: 'invalid_credentials', email };
-      if (err.code === 'NOT_IMPLEMENTED') return { error: 'no_api', email };
-      if (err.code === 'BACKEND_UNREACHABLE' || err.status === 503) {
+      if (err.code === ERR.INVALID_CREDENTIALS) return { error: 'invalid_credentials', email };
+      if (err.code === ERR.NOT_IMPLEMENTED) return { error: 'no_api', email };
+      if (err.code === ERR.BACKEND_UNREACHABLE || err.status === 503) {
         return { error: 'unreachable', email };
       }
       // El motivo va al log, no a la pantalla: `err.message` puede traer la URL

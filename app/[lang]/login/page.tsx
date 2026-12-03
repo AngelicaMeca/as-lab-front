@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, Check, ExternalLink, Eye, Info, LogIn } from 'lucide-react';
+import { ArrowRight, Check, Clock, ExternalLink, Eye, Info, LogIn } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { usingFixtures } from '@/lib/api/server';
-import { getSession } from '@/lib/auth/session';
-import { ButtonLink, Callout } from '@/components/ui/primitives';
+import { getSessionStatus } from '@/lib/auth/session';
+import { ButtonLink, Callout, CalloutIcon } from '@/components/ui/primitives';
 import { GradientText, OrbField } from '@/components/brand/brand';
 import { LoginForm } from '@/components/auth/login-form';
 
@@ -46,10 +46,13 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
   // Con sesion abierta esta pantalla se contradice con el navbar de arriba:
   // ahi aparece tu email y aca abajo te piden credenciales. Si ya entraste, al
   // catalogo, que es a donde te lleva el login igual.
-  if (await getSession()) redirect(`/${lang}/scrapers`);
+  const status = await getSessionStatus();
+  if (status.state === 'active') redirect(`/${lang}/scrapers`);
 
   const t = getDictionary(lang as Locale);
   const fixtures = usingFixtures();
+  // Hay cookie pero vencida: a esta pantalla no llego por gusto, la echaron.
+  const expired = status.state === 'expired';
 
   // Por donde se pide una cuenta es una PREGUNTA ABIERTA (§9, dueno: Francisco):
   // nadie definio todavia un canal de activacion ni una direccion de soporte.
@@ -89,8 +92,18 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
                 layout es un banner generico abajo que no habla de esto. */}
             {fixtures && (
               <Callout tone="warning" className="mt-6 items-start">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-health-degraded" aria-hidden />
+                <CalloutIcon tone="warning" icon={Info} />
                 <p>{t.auth.fixturesNotice}</p>
+              </Callout>
+            )}
+
+            {/* Quien llega aca con una sesion vencida no vino a entrar: lo
+                echaron. Sin este aviso, la pantalla cambio sola y no dice por
+                que, que se siente como un error del sitio. */}
+            {expired && !fixtures && (
+              <Callout tone="info" className="mt-6 items-start">
+                <CalloutIcon tone="warning" icon={Clock} />
+                <p>{t.auth.expiredNotice}</p>
               </Callout>
             )}
 
@@ -133,7 +146,18 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
             >
               {t.auth.noAccountCta}
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              {/* La apertura en pestana nueva se anuncia: el icono es
+                  aria-hidden, asi que sin esto no existe para un lector. */}
+              <span className="sr-only">{t.auth.newTab}</span>
             </ButtonLink>
+
+            {/* "Pedir una cuenta" no cubre a quien YA tiene cuenta y perdio la
+                contrasena. La pantalla de recuperacion esta fuera de alcance
+                (§3: la API existe, la UI espera), pero dejar a esa persona sin
+                ninguna salida es distinto de no tener la pantalla. */}
+            <p className="mt-4 border-t border-[var(--surface-border)] pt-4 text-xs leading-relaxed text-[var(--text-muted)]">
+              {t.auth.forgotPassword}
+            </p>
           </section>
 
           <section>

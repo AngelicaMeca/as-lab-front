@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createRun, estimateRun, getScraper, getScrapers } from '@/lib/api/server';
 import { createRunSchema } from '@/lib/contract/runs';
-import { AsLabApiError } from '@/lib/contract/errors';
+import { AsLabApiError, ERR } from '@/lib/contract/errors';
 import { getSession } from '@/lib/auth/session';
 import { z } from 'zod';
 
@@ -63,7 +63,7 @@ function errorResponse(err: unknown) {
     return NextResponse.json(
       {
         error: {
-          code: 'VALIDATION_ERROR',
+          code: ERR.VALIDATION_ERROR,
           message: 'Hay campos invalidos.',
           details: { issues: err.issues },
         },
@@ -76,7 +76,7 @@ function errorResponse(err: unknown) {
   return NextResponse.json(
     {
       error: {
-        code: 'UNEXPECTED_ERROR',
+        code: ERR.UNEXPECTED_ERROR,
         message: 'Algo fallo de nuestro lado. Volve a intentar en unos segundos.',
       },
     },
@@ -103,7 +103,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
       const scraper = await getScraper(path[1]);
       if (!scraper) {
         return NextResponse.json(
-          { error: { code: 'NOT_FOUND', message: 'Ese scraper no existe.' } },
+          { error: { code: ERR.NOT_FOUND, message: 'Ese scraper no existe.' } },
           { status: 404, headers: NO_STORE },
         );
       }
@@ -111,7 +111,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
     }
 
     return NextResponse.json(
-      { error: { code: 'NOT_FOUND', message: `El BFF no expone GET /${path.join('/')}.` } },
+      { error: { code: ERR.NOT_FOUND, message: `El BFF no expone GET /${path.join('/')}.` } },
       { status: 404, headers: NO_STORE },
     );
   } catch (err) {
@@ -145,7 +145,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
     }
 
     return NextResponse.json(
-      { error: { code: 'NOT_FOUND', message: `El BFF no expone POST /${path.join('/')}.` } },
+      { error: { code: ERR.NOT_FOUND, message: `El BFF no expone POST /${path.join('/')}.` } },
       { status: 404, headers: NO_STORE },
     );
   } catch (err) {

@@ -3,8 +3,8 @@ import { AlertTriangle } from 'lucide-react';
 import { isLocale, locales, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { apiMode, getBalance } from '@/lib/api/server';
-import { AsLabApiError } from '@/lib/contract/errors';
-import { getSession } from '@/lib/auth/session';
+import { AsLabApiError, ERR } from '@/lib/contract/errors';
+import { getSessionStatus } from '@/lib/auth/session';
 import { Footer, Navbar, type NavSession } from '@/components/site/chrome';
 
 export function generateStaticParams() {
@@ -45,39 +45,38 @@ export default async function LangLayout({
   // Si la consulta de saldo falla, la sesion sigue abierta con el saldo sin
   // informar: que la API de creditos este caida no es motivo para echar a
   // alguien ni para mostrarle un 0 que seria mentira.
-  const session = await getSession();
+  const status = await getSessionStatus();
   let navSession: NavSession | null = null;
 
-  if (session) {
+  if (status.state === 'expired') {
+    // La cookie esta pero el token ya vencio. No se puede borrar aca (Next no
+    // deja escribir cookies al renderizar), asi que se dice y el boton de
+    // salir —que es lo que lo resuelve— queda a mano.
+    navSession = { state: 'expired' };
+  } else if (status.state === 'active') {
+    const { session } = status;
     let credits: number | null = null;
-    let state: NavSession['state'] = 'active';
+    let expired = false;
 
     try {
       credits = (await getBalance(session.token)).credits;
     } catch (err) {
-      // Tres cosas distintas que antes se veian iguales:
-      //
-      //   rejected  -> la API dijo 401/403: el token ya no vale. El front solo
-      //                puede leer el `exp`, asi que de un cambio de contrasena
-      //                (`token_version`) o de una cuenta desactivada se entera
-      //                UNICAMENTE por aca. Decirle "saldo sin informar" a
-      //                alguien cuya sesion caduco lo deja clickeando una
-      //                pantalla muerta sin ninguna pista.
-      //   active + null -> la consulta fallo, o esta API no reporta saldo.
-      //
-      // La cookie no se puede borrar aca: Next no deja escribir cookies al
-      // renderizar. Por eso se MUESTRA el estado y el boton de salir queda a
-      // mano, que es la accion que lo resuelve.
-      if (err instanceof AsLabApiError && err.code === 'SESSION_REJECTED') {
-        state = 'rejected';
+      // Un 401/403 aca es la UNICA forma de enterarse de que el token ya no
+      // vale: el front solo puede leer el `exp`, y el backend invalida ademas
+      // por `token_version` (cambio de contrasena) y por `activo` (cuenta
+      // desactivada). Si se traga, una sesion muerta se ve igual que una viva
+      // para siempre, con el saldo diciendo "sin informar" y sin ninguna pista.
+      if (err instanceof AsLabApiError && err.code === ERR.SESSION_REJECTED) {
+        expired = true;
       } else {
+        // Que la API de creditos falle NO es motivo para echar a nadie: la
+        // sesion sigue y el saldo viaja sin informar. Pero se registra.
         const code = err instanceof AsLabApiError ? err.code : 'UNKNOWN';
         console.error(`[layout] no se pudo leer el saldo de la sesion (${code})`);
       }
-      credits = null;
     }
 
-    navSession = { email: session.email, credits, state };
+    navSession = expired ? { state: 'expired' } : { state: 'active', email: session.email, credits };
   }
 
   // Un aviso por modo, y ninguno cuando la API ya cumple el contrato. Lo que
@@ -105,7 +104,7 @@ export default async function LangLayout({
       {notice && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-health-degraded/30 bg-health-degraded/15 backdrop-blur-sm">
           <div className="mx-auto flex max-w-7xl items-start gap-2.5 px-6 py-2.5 text-xs text-white">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-health-degraded" aria-hidden />
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--callout-warning-icon)]" aria-hidden />
             <p>
               <strong className="font-semibold">{notice.label}:</strong> {notice.body}
             </p>

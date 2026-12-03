@@ -132,7 +132,19 @@ export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttrib
 );
 Select.displayName = 'Select';
 
-/** Aviso. `tone` mapea a tokens de salud, nunca a colores de marca. */
+/**
+ * Aviso. `tone` mapea a tokens de salud, nunca a colores de marca.
+ *
+ * Los tonos salen de variables y NO de opacidades fijas (`/10`, `/35`) porque
+ * la calibracion depende de la superficie: un tinte al 10% se ve sobre blanco
+ * y desaparece sobre navy, donde el aviso de error quedaba siendo la senal mas
+ * debil de la pantalla. Cada zona define su version en globals.css.
+ *
+ * `CalloutIcon` existe por la misma razon: el icono es un grafico informativo
+ * y WCAG 1.4.11 le pide 3:1. El rojo de estado puro no lo alcanza sobre navy,
+ * asi que la zona publica usa una mezcla mas clara. Usalo en vez de pintar el
+ * icono a mano con un token de salud.
+ */
 export function Callout({
   tone = 'info',
   children,
@@ -144,8 +156,8 @@ export function Callout({
 }) {
   const tones = {
     info: 'border-[var(--surface-border)] bg-[var(--surface-sunken)] text-[var(--text)]',
-    warning: 'border-health-degraded/35 bg-health-degraded/10 text-[var(--text-strong)]',
-    danger: 'border-health-broken/35 bg-health-broken/10 text-[var(--text-strong)]',
+    warning: 'border-[var(--callout-warning-border)] bg-[var(--callout-warning-bg)] text-[var(--text-strong)]',
+    danger: 'border-[var(--callout-danger-border)] bg-[var(--callout-danger-bg)] text-[var(--text-strong)]',
   } as const;
 
   return (
@@ -153,4 +165,22 @@ export function Callout({
       {children}
     </div>
   );
+}
+
+/** El icono de un Callout, con el contraste calibrado por zona. */
+export function CalloutIcon({
+  tone,
+  icon: Icon,
+  className,
+}: {
+  tone: 'warning' | 'danger';
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  className?: string;
+}) {
+  const colors = {
+    warning: 'text-[var(--callout-warning-icon)]',
+    danger: 'text-[var(--callout-danger-icon)]',
+  } as const;
+
+  return <Icon aria-hidden className={cn('mt-0.5 h-4 w-4 shrink-0', colors[tone], className)} />;
 }

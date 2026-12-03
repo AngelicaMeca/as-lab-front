@@ -5,7 +5,7 @@ import { AlertTriangle, Loader2, X } from 'lucide-react';
 import type { InputField, ScraperDetail } from '@/lib/contract/scrapers';
 import type { RunEstimate } from '@/lib/contract/runs';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
-import { Button, Callout, Input, Label, Select, Textarea } from '@/components/ui/primitives';
+import { Button, Callout, CalloutIcon, Input, Label, Select, Textarea } from '@/components/ui/primitives';
 import { HealthWarning } from './health-badge';
 import { OutputTable } from './output-table';
 import { formatPrice } from '@/lib/utils';
@@ -340,7 +340,7 @@ export function RunPanel({
                 el unico portador (RNF-USA-02). */}
             {estimate?.sufficient_balance === false && (
               <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--text-strong)]">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-health-degraded" aria-hidden />
+                <CalloutIcon tone="warning" icon={AlertTriangle} className="h-3.5 w-3.5" />
                 <span>{t.run.insufficient}</span>
               </p>
             )}
