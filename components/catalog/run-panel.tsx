@@ -31,6 +31,9 @@ type FieldValues = Record<string, string>;
  * limite por scraper (sus ejemplos de curl usan 10, que es muy poco para una
  * corrida real). Es una eleccion del front, no un dato del catalogo.
  */
+/** Cuanto se espera despues de la ultima tecla antes de pedir el estimado. */
+const ESTIMATE_DEBOUNCE_MS = 400;
+
 const FALLBACK_MAX_RECORDS = 1000;
 
 function initialValues(fields: InputField[]): FieldValues {
@@ -118,23 +121,31 @@ export function RunPanel({
   }, [onClose]);
 
   // Costo maximo, recalculado cuando cambia el limite.
+  //
+  // Con debounce, y no por prolijidad: desde que el estimado mira el saldo de
+  // la sesion, cada pedido arrastra una llamada autenticada al backend por el
+  // tunel SSH. Escribir "10000" son cinco cambios de estado, o sea cinco
+  // consultas de saldo de las que se usa una.
   useEffect(() => {
     let cancelled = false;
     setEstimate(null);
 
-    fetch('/api/v2/runs/estimate', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ scraper_slug: scraper.slug, max_records_total: maxRecords }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data) setEstimate(data as RunEstimate);
+    const timer = setTimeout(() => {
+      fetch('/api/v2/runs/estimate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ scraper_slug: scraper.slug, max_records_total: maxRecords }),
       })
-      .catch(() => {});
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && data) setEstimate(data as RunEstimate);
+        })
+        .catch(() => {});
+    }, ESTIMATE_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [scraper.slug, maxRecords]);
 
@@ -302,6 +313,37 @@ export function RunPanel({
               </span>
             </div>
             <p className="mt-1.5 text-xs text-[var(--text-muted)]">{t.run.estimateHelp}</p>
+
+            {/* El SALDO. Sin esto, el login no cambia nada visible en este
+                panel: el techo se calculaba igual, el saldo se pedia a la API
+                con el Bearer del usuario y despues se descartaba, asi que
+                nunca aparecia el aviso de "no te alcanza" que era el objetivo
+                de la §6.5.
+
+                `balance === null` no se muestra como 0 ni se omite en silencio:
+                no saber el saldo es un estado, y es distinto de tenerlo en
+                cero. */}
+            {estimate && (
+              <div className="mt-2.5 flex items-baseline justify-between gap-2 border-t border-[var(--surface-border)] pt-2.5">
+                <span className="text-xs text-[var(--text-muted)]">{t.run.balance}</span>
+                <span className="font-mono text-xs text-[var(--text)]">
+                  {estimate.balance === null
+                    ? t.run.balanceUnknown
+                    : formatPrice(estimate.balance, estimate.unit, t.units.credits)}
+                </span>
+              </div>
+            )}
+
+            {/* Solo cuando se SABE que no alcanza. `sufficient_balance` en
+                `null` significa "no se sabe", y de eso no se deduce ni que
+                alcanza ni que no. El icono acompana al texto: el color no es
+                el unico portador (RNF-USA-02). */}
+            {estimate?.sufficient_balance === false && (
+              <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--text-strong)]">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-health-degraded" aria-hidden />
+                <span>{t.run.insufficient}</span>
+              </p>
+            )}
             {/* De donde salio el numero. Un techo calculado por el front no es
                 lo mismo que uno confirmado por la API, y el usuario tiene
                 derecho a saber cual de los dos esta mirando. */}

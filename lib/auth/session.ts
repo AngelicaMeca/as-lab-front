@@ -132,7 +132,10 @@ export async function setSessionCookie(token: string): Promise<Session | null> {
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     ...cookieOptions(),
-    maxAge: Math.floor((session.expiresAt - Date.now()) / 1000),
+    // `Math.max(1, ...)`: con un token de menos de un segundo de vida el floor
+    // daria 0, el navegador descartaria la cookie y la action redirigiria como
+    // si todo hubiera ido bien. Un login sin sesion y sin error.
+    maxAge: Math.max(1, Math.floor((session.expiresAt - Date.now()) / 1000)),
   });
 
   return session;

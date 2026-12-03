@@ -117,13 +117,18 @@ export const es = {
     booleanYes: 'Sí',
     booleanNo: 'No',
     unsupportedField: 'Este campo todavía no se puede cargar desde la web.',
+    balance: 'Tu saldo',
+    balanceUnknown: 'sin informar',
+    insufficient:
+      'Con este límite el costo máximo supera tu saldo. Bajá el límite de registros o sumá créditos.',
     estimateLocal:
       'Techo calculado por AS Lab con la misma fórmula que usa el backend (registros × precio del catálogo), porque la API todavía no expone la estimación por HTTP.',
   },
   /** Pantalla de login y lo que la sesion habilita. EP-6. */
   auth: {
     eyebrow: 'Tu cuenta',
-    title: 'Entrá a AS Lab',
+    title: 'Entrá a',
+    titleAccent: 'AS Lab',
     subtitle: 'Con la sesión abierta ves tu saldo real de créditos y podés ejecutar los scrapers del catálogo.',
     emailLabel: 'Email',
     emailPlaceholder: 'vos@empresa.com',
@@ -135,6 +140,8 @@ export const es = {
       'Ejecutar scrapers con tu cuenta.',
       'Ver tu saldo real de créditos, no una estimación.',
     ],
+    fixturesNotice:
+      'AS Lab está corriendo con datos de demostración: no hay ninguna API contra la que iniciar sesión. El catálogo se puede recorrer igual.',
     noAccountTitle: 'Todavía no hay registro abierto',
     noAccountBody:
       'Las cuentas de AS Lab las damos de alta nosotros, una por una. Escribinos y la activamos.',
@@ -145,6 +152,7 @@ export const es = {
     errors: {
       invalid_email: 'Escribí un email válido.',
       missing_password: 'Falta la contraseña.',
+      password_too_long: 'Esa contraseña es más larga de lo que podemos enviar. Revísala.',
       invalid_credentials:
         'Email o contraseña incorrectos. Si tu cuenta es nueva, puede que todavía no esté activada: escribinos y la activamos.',
       no_api:
@@ -157,6 +165,7 @@ export const es = {
   session: {
     signedInAs: 'Sesión de',
     creditsUnknown: 'saldo sin informar',
+    expired: 'Sesión caducada',
     logout: 'Salir',
   },
   provisional: {

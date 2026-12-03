@@ -20,8 +20,25 @@ import type { Locale } from '@/lib/i18n/config';
    romper el build.
    ========================================================================= */
 
-export function LoginForm({ t, lang }: { t: Dictionary; lang: Locale }) {
+const ERROR_ID = 'login-error';
+
+export function LoginForm({
+  t,
+  lang,
+  /** En fixtures no hay API contra la que entrar: el submit no debe prometer nada. */
+  disabled = false,
+}: {
+  t: Dictionary;
+  lang: Locale;
+  disabled?: boolean;
+}) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, null);
+
+  // React 19 resetea los inputs no controlados cuando la action termina, y un
+  // input reseteado vuelve a su `defaultValue`. Por eso el email se devuelve
+  // en el estado: sin esto, tras un error hay que tipearlo de nuevo. La
+  // contrasena no vuelve nunca, asi que esa si se retipea, que es lo correcto.
+  const emailBack = state?.email ?? '';
 
   return (
     <form action={action} className="space-y-4" noValidate>
@@ -30,13 +47,15 @@ export function LoginForm({ t, lang }: { t: Dictionary; lang: Locale }) {
       {/* El error va ARRIBA del formulario y con role="alert", para que un
           lector de pantalla lo anuncie al volver la respuesta. El icono
           acompana al texto: el color no es el unico portador (RNF-USA-02). */}
+      {/* El error va ARRIBA y con `id`, para que los dos campos lo puedan
+          referenciar con aria-describedby: con `aria-invalid` solo, quien
+          navega por campos escucha "invalido" sin saber por que. */}
       {state && (
         <Callout tone="danger" className="items-start">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-health-broken" aria-hidden />
-          <div role="alert">
-            <p>{t.auth.errors[state.error]}</p>
-            {state.detail && <p className="mt-1 text-xs text-[var(--text-muted)]">{state.detail}</p>}
-          </div>
+          <p id={ERROR_ID} role="alert">
+            {t.auth.errors[state.error]}
+          </p>
         </Callout>
       )}
 
@@ -50,7 +69,9 @@ export function LoginForm({ t, lang }: { t: Dictionary; lang: Locale }) {
           placeholder={t.auth.emailPlaceholder}
           required
           autoFocus
+          defaultValue={emailBack}
           aria-invalid={state?.error === 'invalid_email' || undefined}
+          aria-describedby={state ? ERROR_ID : undefined}
         />
       </div>
 
@@ -62,11 +83,14 @@ export function LoginForm({ t, lang }: { t: Dictionary; lang: Locale }) {
           type="password"
           autoComplete="current-password"
           required
-          aria-invalid={state?.error === 'missing_password' || undefined}
+          aria-invalid={
+            state?.error === 'missing_password' || state?.error === 'password_too_long' || undefined
+          }
+          aria-describedby={state ? ERROR_ID : undefined}
         />
       </div>
 
-      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={pending}>
+      <Button type="submit" variant="brand" size="lg" className="w-full" disabled={pending || disabled} aria-busy={pending}>
         <LogIn className="h-4 w-4" aria-hidden />
         {pending ? t.auth.submitting : t.auth.submit}
       </Button>

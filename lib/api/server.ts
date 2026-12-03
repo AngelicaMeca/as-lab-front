@@ -222,8 +222,15 @@ export async function estimateRun(slug: string, maxRecords: number, token?: stri
     if (token) {
       try {
         balance = (await getUserCreditsV1(token)).credits;
-      } catch {
+      } catch (err) {
+        // El techo se devuelve igual con saldo desconocido: que la API de
+        // creditos falle no es razon para dejar a alguien sin ver cuanto le
+        // costaria. Pero NO se traga en silencio: un 401 aca significa que la
+        // sesion ya no vale, y si nadie lo registra el sintoma es invisible
+        // (el saldo dice "sin informar" para siempre y nadie sabe por que).
         balance = null;
+        const code = err instanceof AsLabApiError ? err.code : 'UNKNOWN';
+        console.error(`[estimate] no se pudo leer el saldo (${code}); el techo va con saldo desconocido`);
       }
     }
 
@@ -242,16 +249,25 @@ export async function estimateRun(slug: string, maxRecords: number, token?: stri
   if (!scraper) throw new AsLabApiError('NOT_FOUND', 'Ese scraper no existe.', 404);
 
   const maxCost = (maxRecords / 1000) * scraper.price_per_1k_records;
-  // Saldo de demostracion. El saldo real sale de GET /billing/balance (EP-6).
-  const balance = 25;
+
+  // Saldo de demostracion, y SOLO cuando no hay sesion.
+  //
+  // Si hay un token, las fixtures no saben nada de esa cuenta: afirmar un
+  // saldo de 25 y un "te alcanza" seria inventarle plata a una persona real, y
+  // ademas contradeciria al navbar, que en fixtures dice "saldo sin informar"
+  // en la misma pantalla. Dos numeros distintos para el mismo dato es peor que
+  // no tener el dato.
+  const balance = token ? null : 25;
 
   return runEstimateSchema.parse({
     max_records: maxRecords,
     max_cost: Math.round(maxCost * 100) / 100,
     balance,
     unit: scraper.price_unit,
-    sufficient_balance: maxCost <= balance,
-    computed_by: 'api',
+    sufficient_balance: balance === null ? null : maxCost <= balance,
+    // 'front' y no 'api': en fixtures no corrio ninguna API. El techo lo
+    // calculo la linea de arriba.
+    computed_by: 'front',
   });
 }
 

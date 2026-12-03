@@ -91,10 +91,25 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   );
 }
 
+/*
+ * OJO con `focus:outline-none`: NO va aca, y sacarlo fue un arreglo, no un
+ * descuido.
+ *
+ * `app/globals.css` define `:focus-visible { outline: 2px solid ... }` dentro
+ * de `@layer base` y lo comenta como obligatorio (RNF-USA-02, WCAG 2.1 AA).
+ * Pero `focus:outline-none` compila dentro de `@layer utilities`, que va
+ * DESPUES de `base` en el orden de capas, y una capa posterior gana sin
+ * importar la especificidad. O sea que mientras estuvo aca, el anillo de foco
+ * global no se aplicaba a ningun Input, Textarea ni Select del producto: el
+ * unico indicador de foco era el borde de 1px cambiando de color, que es color
+ * como unico portador de un estado.
+ *
+ * El borde de acento se queda porque refuerza; el anillo es el que acarrea.
+ */
 const fieldBase =
   'w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface)] ' +
   'px-3 py-2 text-sm text-[var(--text-strong)] placeholder:text-[var(--text-muted)] ' +
-  'transition-colors focus:border-[var(--accent)] focus:outline-none ' +
+  'transition-colors focus:border-[var(--accent)] ' +
   'disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(

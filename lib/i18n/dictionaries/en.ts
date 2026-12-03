@@ -109,12 +109,17 @@ export const en: Dictionary = {
     booleanYes: 'Yes',
     booleanNo: 'No',
     unsupportedField: 'This field cannot be filled from the web yet.',
+    balance: 'Your balance',
+    balanceUnknown: 'not reported',
+    insufficient:
+      'At this limit the maximum cost is above your balance. Lower the record limit or add credits.',
     estimateLocal:
       'Ceiling computed by AS Lab with the same formula the backend uses (records × catalog price), because the API does not expose the estimate over HTTP yet.',
   },
   auth: {
     eyebrow: 'Your account',
-    title: 'Sign in to AS Lab',
+    title: 'Sign in to',
+    titleAccent: 'AS Lab',
     subtitle: 'With a session open you see your real credit balance and can run the scrapers in the catalog.',
     emailLabel: 'Email',
     emailPlaceholder: 'you@company.com',
@@ -126,6 +131,8 @@ export const en: Dictionary = {
       'Run scrapers under your account.',
       'See your real credit balance, not an estimate.',
     ],
+    fixturesNotice:
+      'AS Lab is running on demo data: there is no API to sign in against. You can still browse the catalog.',
     noAccountTitle: 'Sign-up is not open yet',
     noAccountBody: 'We create AS Lab accounts one by one. Get in touch and we will set yours up.',
     noAccountCta: 'Request an account',
@@ -135,6 +142,7 @@ export const en: Dictionary = {
     errors: {
       invalid_email: 'Enter a valid email.',
       missing_password: 'Your password is missing.',
+      password_too_long: 'That password is longer than we can send. Check it.',
       invalid_credentials:
         'Wrong email or password. If your account is new it may not be activated yet: get in touch and we will activate it.',
       no_api: 'There is no API to sign in against: AS Lab is running on demo data.',
@@ -145,6 +153,7 @@ export const en: Dictionary = {
   session: {
     signedInAs: 'Signed in as',
     creditsUnknown: 'balance not reported',
+    expired: 'Session expired',
     logout: 'Sign out',
   },
   provisional: {

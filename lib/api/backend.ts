@@ -88,6 +88,41 @@ type Envelope<T> = {
  */
 const MAX_IN_FLIGHT = 5;
 
+/**
+ * Cuanto se espera a una respuesta antes de darla por perdida.
+ *
+ * Esto NO es una optimizacion: sin timeout, un endpoint COLGADO (no caido)
+ * bloquea el render entero. El modo de falla real es el tunel SSH medio muerto
+ * o el backend saturado: la conexion se abre, el pedido sale, y la respuesta
+ * no llega nunca. `fetch` sin senal espera indefinidamente, asi que el
+ * catalogo —que es publico y ya esta en cache— tarda lo que tarde el endpoint
+ * autenticado de creditos. Medido: 40 s para un usuario con sesion contra
+ * 0,05 s para un anonimo, en la misma pagina.
+ *
+ * Un 503 rapido con el motivo es mejor que una pagina que no carga.
+ */
+const REQUEST_TIMEOUT_MS = 8000;
+
+/** Mensaje para la persona: NO lleva la URL interna de la API. Ver abajo. */
+const UNREACHABLE_MESSAGE = 'No se pudo contactar la API de AS Lab.';
+
+/**
+ * El motivo completo —con `API_URL` y el aviso del tunel SSH— va al LOG DEL
+ * SERVIDOR y no al navegador.
+ *
+ * Es un mensaje excelente para quien desarrolla y malo para quien usa: le dice
+ * a un cliente que revise un tunel SSH que no tiene, y de paso pone el host
+ * interno del deploy en el HTML servido. El espiritu del §12.1 es que la URL
+ * de la API no llegue al navegador, y por el camino del error llegaba.
+ */
+function logUnreachable(path: string, cause: unknown) {
+  console.error(
+    `[backend] no se pudo contactar ${API_URL}${path}. ` +
+      `Verifica que el backend este corriendo (o que el tunel SSH siga abierto). ` +
+      `Motivo: ${String(cause)}`,
+  );
+}
+
 /** Corre `task` sobre `items` con a lo sumo `limit` en paralelo, en orden. */
 async function mapLimit<A, B>(items: A[], limit: number, task: (item: A) => Promise<B>): Promise<B[]> {
   const out = new Array<B>(items.length);
@@ -134,6 +169,7 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
       },
       ...(body ? { body: body.raw } : {}),
       ...(cacheable ? { next: { revalidate } } : { cache: 'no-store' }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
   let res: Response;
@@ -144,12 +180,8 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
     // costo, pero repetir cualquier otro POST si lo tendria, asi que la regla
     // se ata al metodo y no a la buena intencion de quien llama.
     if (method !== 'GET') {
-      throw new AsLabApiError(
-        'BACKEND_UNREACHABLE',
-        `No se pudo contactar la API en ${API_URL}. Verifica que el backend este corriendo (o que el tunel SSH siga abierto).`,
-        503,
-        { cause: String(first) },
-      );
+      logUnreachable(path, first);
+      throw new AsLabApiError('BACKEND_UNREACHABLE', UNREACHABLE_MESSAGE, 503);
     }
     // Un reintento, y uno solo. Por el tunel SSH se cae alguna conexion suelta
     // y un GET de catalogo es idempotente, asi que repetirlo no tiene costo.
@@ -157,17 +189,29 @@ async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
     try {
       res = await once();
     } catch (cause) {
-      // Mensaje accionable, no "Internal error" (RNF-USA-03).
-      throw new AsLabApiError(
-        'BACKEND_UNREACHABLE',
-        `No se pudo contactar la API en ${API_URL}. Verifica que el backend este corriendo (o que el tunel SSH siga abierto).`,
-        503,
-        { cause: String(cause) },
-      );
+      logUnreachable(path, cause);
+      throw new AsLabApiError('BACKEND_UNREACHABLE', UNREACHABLE_MESSAGE, 503);
     }
   }
 
   const payload = (await res.json().catch(() => null)) as Envelope<T> | null;
+
+  // Un 401/403 con token NO es "la API fallo": es "este token ya no vale".
+  //
+  // Importa porque el front solo puede leer el `exp` del JWT, y el backend
+  // invalida ademas por `token_version` (cambio de contrasena) y por `activo`
+  // (cuenta desactivada). De esas dos el front no se entera nunca por el token:
+  // se entera por este 401. Si se mapea a UPSTREAM_ERROR como cualquier otro
+  // fallo, una sesion muerta se ve igual que una viva para siempre.
+  if (token && (res.status === 401 || res.status === 403)) {
+    throw new AsLabApiError(
+      'SESSION_REJECTED',
+      'La API rechazo la sesion. Volve a iniciar sesion.',
+      res.status,
+      undefined,
+      res.headers.get('x-request-id') ?? undefined,
+    );
+  }
 
   if (!res.ok || !payload || payload.success === false) {
     throw new AsLabApiError(
@@ -604,21 +648,30 @@ export async function loginV1(email: string, password: string): Promise<string> 
       },
       body: form.toString(),
       cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (cause) {
-    throw new AsLabApiError(
-      'BACKEND_UNREACHABLE',
-      `No se pudo contactar la API en ${API_URL}. Verifica que el backend este corriendo (o que el tunel SSH siga abierto).`,
-      503,
-      { cause: String(cause) },
-    );
+    // Sin reintento: un POST de login no se repite solo.
+    logUnreachable('/api/auth/', cause);
+    throw new AsLabApiError('BACKEND_UNREACHABLE', UNREACHABLE_MESSAGE, 503);
   }
 
   const payload = (await res.json().catch(() => null)) as
-    | { access_token?: unknown; token_type?: unknown; success?: boolean; message?: string }
+    | { access_token?: unknown; token_type?: unknown; success?: boolean; message?: string; code?: number }
     | null;
 
-  if (res.status === 400) {
+  // Se mira el status Y el cuerpo, no solo el status.
+  //
+  // El 400 llega como 400 porque `error_status_middleware` reescribe el status
+  // HTTP a partir del `code` del cuerpo. Eso hoy funciona (verificado contra el
+  // servidor real), pero depende de un middleware del backend: si deja de
+  // reescribirlo, o si un proxy normaliza el status, el cuerpo sigue siendo
+  // `{success: false, code: 400}` con un 200 encima. Sin esta segunda
+  // condicion, quien se equivoco la contrasena veria "algo fallo de nuestro
+  // lado" y reintentaria para siempre en vez de corregir la contrasena.
+  const bodySaysBadRequest = payload?.success === false && payload?.code === 400;
+
+  if (res.status === 400 || bodySaysBadRequest) {
     // El unico caso que la UI trata distinto, y con un solo mensaje porque el
     // backend no distingue. `INVALID_CREDENTIALS` es nuestro codigo, no suyo.
     throw new AsLabApiError('INVALID_CREDENTIALS', 'Email o contrasena incorrectos.', 400);

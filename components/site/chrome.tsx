@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { ExternalLink, FlaskConical, LogIn, LogOut, Wallet } from 'lucide-react';
+import { AlertTriangle, CircleUser, ExternalLink, FlaskConical, LogIn, LogOut, Wallet } from 'lucide-react';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
 import { BrandBar } from '@/components/brand/brand';
+import { cn } from '@/lib/utils';
 import { logoutAction } from '@/lib/auth/actions';
 
 /* ============================================================================
@@ -20,7 +21,15 @@ import { logoutAction } from '@/lib/auth/actions';
 const SITE_URL = 'https://autoscraping.com';
 
 /** Lo que el navbar necesita saber de la sesion: nada mas que esto. */
-export type NavSession = { email: string; credits: number | null };
+export type NavSession = {
+  email: string;
+  credits: number | null;
+  /**
+   * `active`   la sesion sirve. `credits` puede ser null si esta API no lo reporta.
+   * `rejected` la API devolvio 401/403: el token ya no vale y hay que volver a entrar.
+   */
+  state: 'active' | 'rejected';
+};
 
 export function Navbar({
   t,
@@ -67,30 +76,76 @@ export function Navbar({
             </Link>
 
             {session ? (
-              /* ── Con sesion: quien sos, cuanto tenes, y como salir ──
-                 El saldo va con su unidad al lado y no como un numero suelto:
-                 "40" no dice nada, "40 creditos" si. Cuando la v1 no lo
-                 informa se dice eso, en vez de mostrar un 0 que seria falso.
-                 Y el icono acompana al texto, porque el color nunca es el
-                 unico portador de informacion (RNF-USA-02). */
-              <div className="flex items-center gap-2 sm:gap-3">
-                <span
-                  className="hidden max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-white/20 px-3 py-1 text-xs text-white sm:inline-flex"
-                  title={`${t.session.signedInAs} ${session.email}`}
-                >
-                  <Wallet className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden />
-                  <span className="truncate">{session.email}</span>
-                  <span className="shrink-0 text-white/50" aria-hidden>
-                    ·
+              /* ── Con sesion: quien sos, cuanto tenes, y como salir ────────
+                 DOS pills, no uno, y el reparto no es estetico:
+
+                   · El SALDO es el dato que cambia y el que decide si podes
+                     correr algo. Va en tono pleno, con el Wallet adelante (el
+                     icono rotula el dato que explica, no el de al lado) y
+                     NUNCA truncado.
+                   · La IDENTIDAD es confirmacion, no accion. Va apagada y es
+                     la que se recorta cuando falta lugar.
+                   · Salir pasa a ghost. Antes tenia el mismo borde y el mismo
+                     contraste que la informacion, asi que lo que mas se leia
+                     como clickeable era la accion mas rara y menos
+                     reversible de las tres.
+
+                 En mobile sobrevive el SALDO y se esconde el email: con el
+                 panel de cliente en T-7.3, hoy el navbar es el unico lugar
+                 donde alguien puede ver su saldo, y antes desaparecia entero
+                 abajo de 640px. */
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                {session.state === 'rejected' ? (
+                  /* La cookie no se puede borrar al renderizar, asi que se dice
+                     lo que paso y el boton de salir —que es lo que lo arregla—
+                     queda al lado. Callarlo dejaria a alguien clickeando una
+                     pantalla muerta: el `exp` del token todavia esta en el
+                     futuro, asi que por el token el front no se enteraria. */
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-health-degraded/40 bg-health-degraded/15 px-3 py-1 text-xs font-medium text-white">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-health-degraded" aria-hidden />
+                    {t.session.expired}
                   </span>
-                  <span className="shrink-0 font-medium">
-                    {session.credits === null
-                      ? t.session.creditsUnknown
-                      : `${new Intl.NumberFormat(lang === 'es' ? 'es-AR' : 'en-US', {
-                          maximumFractionDigits: 0,
-                        }).format(session.credits)} ${t.units.credits}`}
-                  </span>
-                </span>
+                ) : (
+                  <>
+                    {/* Saldo. Visible desde 0px. */}
+                    <span
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
+                        session.credits === null
+                          ? 'border-white/10 text-white/60'
+                          : 'border-white/20 font-medium text-white',
+                      )}
+                    >
+                      {/* El saldo desconocido lleva OTRO icono, no el mismo
+                          Wallet en gris: es el estado que mas rapido hay que
+                          distinguir, porque dice "no hay numero", y leerlo no
+                          puede depender de notar un cambio de tono. */}
+                      {session.credits === null ? (
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-white/50" aria-hidden />
+                      ) : (
+                        <Wallet className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden />
+                      )}
+                      {session.credits === null
+                        ? t.session.creditsUnknown
+                        : `${new Intl.NumberFormat(lang === 'es' ? 'es-AR' : 'en-US', {
+                            maximumFractionDigits: 0,
+                          }).format(session.credits)} ${t.units.credits}`}
+                    </span>
+
+                    {/* Identidad. Apagada, y la primera en recortarse.
+                        El `aria-label` lleva el email COMPLETO: el `title` solo
+                        no alcanza, porque un <span> no es focusable y sin mouse
+                        no existe. */}
+                    <span
+                      className="hidden max-w-[11rem] items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-white/70 sm:inline-flex"
+                      title={`${t.session.signedInAs} ${session.email}`}
+                      aria-label={`${t.session.signedInAs} ${session.email}`}
+                    >
+                      <CircleUser className="h-3.5 w-3.5 shrink-0 text-white/50" aria-hidden />
+                      <span className="truncate">{session.email}</span>
+                    </span>
+                  </>
+                )}
 
                 {/* POST, no un link GET: con GET, cualquier <img> o prefetch de
                     un tercero te cerraria la sesion sin que la toques (§6.4). */}
@@ -98,7 +153,12 @@ export function Navbar({
                   <input type="hidden" name="lang" value={lang} />
                   <button
                     type="submit"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 px-3.5 text-sm font-medium text-white transition-colors hover:bg-white/10"
+                    /* `aria-label` siempre: abajo de 640px el texto es
+                       `display:none`, que lo saca del arbol de accesibilidad, y
+                       el icono es aria-hidden. Sin esto un lector de pantalla
+                       anuncia "boton" y nada mas (WCAG 4.1.2). */
+                    aria-label={t.session.logout}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden />
                     <span className="hidden sm:inline">{t.session.logout}</span>

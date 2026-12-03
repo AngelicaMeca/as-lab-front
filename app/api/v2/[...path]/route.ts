@@ -26,11 +26,37 @@ import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Cabeceras de toda respuesta del BFF.
+ *
+ * `force-dynamic` le dice a Next que no prerenderice, pero NO pone cabeceras de
+ * cache en la respuesta. Hoy la unica ruta que depende de la sesion es un POST
+ * y ningun cache compartido guarda POST, asi que es inocuo — pero el primer GET
+ * con datos de sesion que se agregue aca (el saldo, el historial de corridas,
+ * T-7.2) naceria cacheable por defecto detras de un CDN, y le serviria el saldo
+ * de una persona a otra. Mas barato dejarlo cerrado ahora que acordarse despues.
+ */
+const NO_STORE = {
+  'cache-control': 'private, no-store, max-age=0, must-revalidate',
+  vary: 'Cookie',
+};
+
+/**
+ * `details` se filtra antes de salir: `cause` lleva el `String(err)` del fallo
+ * de fetch, que puede traer la URL interna de la API. Al navegador va lo que le
+ * sirve (los `issues` de una validacion), no el stack.
+ */
+function safeDetails(details?: Record<string, unknown>) {
+  if (!details) return undefined;
+  const { cause, ...rest } = details;
+  return Object.keys(rest).length > 0 ? rest : undefined;
+}
+
 function errorResponse(err: unknown) {
   if (err instanceof AsLabApiError) {
     return NextResponse.json(
-      { error: { code: err.code, message: err.message, details: err.details } },
-      { status: err.status },
+      { error: { code: err.code, message: err.message, details: safeDetails(err.details) } },
+      { status: err.status, headers: NO_STORE },
     );
   }
   if (err instanceof z.ZodError) {
@@ -42,7 +68,7 @@ function errorResponse(err: unknown) {
           details: { issues: err.issues },
         },
       },
-      { status: 422 },
+      { status: 422, headers: NO_STORE },
     );
   }
   // Doc RNF-USA-03: nunca "Internal error" a secas.
@@ -54,7 +80,7 @@ function errorResponse(err: unknown) {
         message: 'Algo fallo de nuestro lado. Volve a intentar en unos segundos.',
       },
     },
-    { status: 500 },
+    { status: 500, headers: NO_STORE },
   );
 }
 
@@ -70,7 +96,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
         type: url.searchParams.get('type') ?? undefined,
         provider: url.searchParams.get('provider') ?? undefined,
       });
-      return NextResponse.json(list);
+      return NextResponse.json(list, { headers: NO_STORE });
     }
 
     if (path[0] === 'scrapers' && path.length === 2) {
@@ -78,15 +104,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
       if (!scraper) {
         return NextResponse.json(
           { error: { code: 'NOT_FOUND', message: 'Ese scraper no existe.' } },
-          { status: 404 },
+          { status: 404, headers: NO_STORE },
         );
       }
-      return NextResponse.json(scraper);
+      return NextResponse.json(scraper, { headers: NO_STORE });
     }
 
     return NextResponse.json(
       { error: { code: 'NOT_FOUND', message: `El BFF no expone GET /${path.join('/')}.` } },
-      { status: 404 },
+      { status: 404, headers: NO_STORE },
     );
   } catch (err) {
     return errorResponse(err);
@@ -109,17 +135,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
       const session = await getSession();
       return NextResponse.json(
         await estimateRun(input.scraper_slug, input.max_records_total, session?.token),
+        { headers: NO_STORE },
       );
     }
 
     if (path.join('/') === 'runs') {
       const input = createRunSchema.parse(body);
-      return NextResponse.json(await createRun(input), { status: 201 });
+      return NextResponse.json(await createRun(input), { status: 201, headers: NO_STORE });
     }
 
     return NextResponse.json(
       { error: { code: 'NOT_FOUND', message: `El BFF no expone POST /${path.join('/')}.` } },
-      { status: 404 },
+      { status: 404, headers: NO_STORE },
     );
   } catch (err) {
     return errorResponse(err);
