@@ -1,0 +1,144 @@
+import 'server-only';
+
+import { cookies } from 'next/headers';
+
+/* ============================================================================
+   SESION — LA COOKIE Y COMO SE LEE
+   ----------------------------------------------------------------------------
+   Doc §12.1: "el token nunca llega al navegador". Aca eso se cumple de dos
+   maneras a la vez, y las dos hacen falta:
+
+     1. `import 'server-only'` — si un componente cliente importa este modulo,
+        el build falla. No es una convencion que haya que recordar.
+     2. `httpOnly` — el JS de la pagina no puede leer la cookie ni con un XSS.
+        Sin esto, el punto 1 solo protege al codigo que escribimos nosotros.
+
+   Por que la cookie guarda el JWT y no un id de sesion opaco (§5): el backend
+   ya sabe invalidar tokens por `token_version`, asi que un store de sesiones
+   propio seria infraestructura nueva para un problema que no tenemos.
+   ========================================================================= */
+
+export const SESSION_COOKIE = 'as_lab_session';
+
+export type Session = {
+  /** El `sub` del JWT. Para MOSTRAR, nunca para autorizar. Ver abajo. */
+  email: string;
+  /** El JWT tal cual. Va como Bearer a la API, que es quien verifica. */
+  token: string;
+  /** El `exp` del JWT, en milisegundos. */
+  expiresAt: number;
+};
+
+/** Payload del JWT que emite `auth_service.create_access_token` de la v1. */
+type JwtPayload = {
+  sub?: unknown;
+  exp?: unknown;
+};
+
+/**
+ * Decodifica el payload de un JWT **sin verificar la firma**.
+ *
+ * ── LA REGLA QUE HACE QUE ESTO SEA SEGURO, Y NO UN AGUJERO ─────────────────
+ *
+ * AS Lab no tiene la `SECRET_KEY` del backend ni deberia tenerla: no es el
+ * emisor del token. Por eso no puede verificar nada. Lo que lo sostiene es
+ * como se usa el resultado:
+ *
+ *   · El payload decodificado se usa SOLO PARA MOSTRAR (el email en el
+ *     encabezado, y cuando vence la sesion para no mandar un token muerto).
+ *   · NUNCA PARA AUTORIZAR. No hay una sola rama del front que decida
+ *     "este usuario puede X" leyendo este payload.
+ *   · Toda accion real manda `token` al backend, que si verifica la firma,
+ *     el `token_version` y los scopes.
+ *
+ * Quien pudiera plantar una cookie falsa lograria que la pantalla diga otro
+ * email. Nada mas: el backend le contesta 401 a la primera accion.
+ *
+ * Si algun dia alguien quiere usar esto para decidir un permiso, el camino
+ * correcto es preguntarle al backend, no verificar la firma aca.
+ */
+function decodePayload(token: string): JwtPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  try {
+    const json = Buffer.from(parts[1], 'base64url').toString('utf8');
+    const parsed: unknown = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as JwtPayload;
+  } catch {
+    // Cookie corrupta o manipulada: no hay sesion. No es un error que valga
+    // la pena reportar, y el token NO se loguea.
+    return null;
+  }
+}
+
+/** Lo que se puede saber de un JWT sin verificarlo. `null` si no sirve. */
+export function readToken(token: string): Session | null {
+  const payload = decodePayload(token);
+  if (!payload) return null;
+
+  const { sub, exp } = payload;
+  if (typeof sub !== 'string' || !sub) return null;
+  if (typeof exp !== 'number' || !Number.isFinite(exp)) return null;
+
+  const expiresAt = exp * 1000;
+  if (expiresAt <= Date.now()) return null;
+
+  return { email: sub, token, expiresAt };
+}
+
+/**
+ * La sesion de quien esta pidiendo esta pagina, o `null`.
+ *
+ * Un token vencido se trata como "sin sesion": mandarlo al backend solo
+ * conseguiria un 401 y un mensaje confuso. La cookie vencida la limpia el
+ * navegador solo (tiene `maxAge`), asi que aca no hay nada que borrar.
+ */
+export async function getSession(): Promise<Session | null> {
+  const store = await cookies();
+  const raw = store.get(SESSION_COOKIE)?.value;
+  if (!raw) return null;
+  return readToken(raw);
+}
+
+/**
+ * Opciones de la cookie. Un solo lugar, para que `set` y `delete` no se
+ * desincronicen: si difieren en `path`, borrar no borra nada.
+ */
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    // En dev se sirve por http://localhost y una cookie Secure no viajaria.
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+  };
+}
+
+/**
+ * Guarda la sesion. Solo se puede llamar desde una server action o un route
+ * handler: Next no deja escribir cookies al renderizar.
+ *
+ * El `maxAge` sale del `exp` del propio token y no de una constante nuestra:
+ * `ACCESS_TOKEN_EXPIRES_IN` lo decide el backend y nadie nos avisa si cambia
+ * (es una de las preguntas abiertas del diseno). Asi la cookie y el token
+ * vencen juntos, siempre.
+ */
+export async function setSessionCookie(token: string): Promise<Session | null> {
+  const session = readToken(token);
+  if (!session) return null;
+
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, {
+    ...cookieOptions(),
+    maxAge: Math.floor((session.expiresAt - Date.now()) / 1000),
+  });
+
+  return session;
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  const store = await cookies();
+  store.delete({ name: SESSION_COOKIE, ...cookieOptions() });
+}

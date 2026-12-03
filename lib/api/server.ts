@@ -10,7 +10,7 @@ import {
 import { runEstimateSchema, runSchema, type CreateRun, type Run, type RunEstimate } from '@/lib/contract/runs';
 import { AsLabApiError, apiErrorSchema } from '@/lib/contract/errors';
 import { scraperFixtures } from './fixtures';
-import { estimateFromBackend, getBackendCatalog, getBackendScraper } from './backend';
+import { estimateFromBackend, getBackendCatalog, getBackendScraper, getUserCreditsV1, loginV1 } from './backend';
 
 /* ============================================================================
    BFF — LA UNICA PUERTA A LA API v2
@@ -207,11 +207,27 @@ export async function getCatalogFacets(): Promise<{ categories: string[] }> {
  * Doc POST /runs/estimate. Devuelve el TECHO de costo, nunca una prediccion:
  * el cobro real es min(registros reales, limite) x precio (RF-CRE-02).
  */
-export async function estimateRun(slug: string, maxRecords: number): Promise<RunEstimate> {
+export async function estimateRun(slug: string, maxRecords: number, token?: string): Promise<RunEstimate> {
   if (apiMode() === 'backend-v1') {
     const scraper = await getBackendScraper(slug);
     if (!scraper) throw new AsLabApiError('NOT_FOUND', 'Ese scraper no existe.', 404);
-    return runEstimateSchema.parse(estimateFromBackend(scraper.price_per_1k_records, maxRecords));
+
+    // Con sesion, el saldo sale de la API. Sin sesion viaja `null`, y el panel
+    // dice "no sabemos tu saldo" en vez de afirmar que alcanza.
+    //
+    // Si la consulta de saldo falla, el techo se devuelve igual con saldo
+    // desconocido: que la API de creditos este caida no es razon para dejar a
+    // alguien sin ver cuanto le costaria la corrida.
+    let balance: number | null = null;
+    if (token) {
+      try {
+        balance = (await getUserCreditsV1(token)).credits;
+      } catch {
+        balance = null;
+      }
+    }
+
+    return runEstimateSchema.parse(estimateFromBackend(scraper.price_per_1k_records, maxRecords, balance));
   }
 
   if (!usingFixtures()) {
@@ -242,15 +258,20 @@ export async function estimateRun(slug: string, maxRecords: number): Promise<Run
 export async function createRun(payload: CreateRun): Promise<Run> {
   if (apiMode() === 'backend-v1') {
     // `POST /api/v1/crawler/run` EXISTE y funciona, pero pide un JWT de
-    // usuario (`Security(get_current_active_user, scopes=["client"])`) y AS Lab
-    // todavia no tiene login: eso es EP-6 / T-7.2. Un PAT no sirve: la v1 solo
-    // lo acepta en /mcp.
+    // usuario con scope `client`
+    // (`Security(get_current_active_user, scopes=["client"])`). Un PAT no
+    // sirve: la v1 solo lo acepta en /mcp.
     //
-    // No se manda la corrida sin sesion: el backend reservaria creditos de un
-    // usuario que no es el que esta mirando la pantalla.
+    // La SESION ya existe (`lib/auth/session.ts`): el login quedo hecho. Lo que
+    // falta es el lanzamiento en si — mandar el Bearer, mapear la respuesta de
+    // la v1 al `runSchema`, y el polling del estado. Eso es **T-7.2**.
+    //
+    // Hasta entonces esto falla diciendolo, y no manda la corrida: el backend
+    // reservaria creditos de verdad de una cuenta de verdad, y el front no
+    // sabria mostrar que paso despues.
     throw new AsLabApiError(
       'AUTH_REQUIRED',
-      'La corrida se lanza con tu cuenta y AS Lab todavia no tiene login (EP-6). El catalogo, el formulario, la validacion y el costo maximo ya salen de la API real.',
+      'Todavia no se pueden lanzar corridas desde AS Lab: falta el lanzamiento contra la API (T-7.2). El catalogo, el formulario, la validacion, el costo maximo y tu saldo ya salen de la API real.',
       401,
     );
   }
@@ -270,4 +291,50 @@ export async function createRun(payload: CreateRun): Promise<Run> {
     'Todavia no se pueden ejecutar corridas: la API v2 (EP-5) no esta lista. El formulario y la validacion ya funcionan.',
     501,
   );
+}
+
+/* ── Sesion ───────────────────────────────────────────────────────────────── */
+
+/**
+ * Intercambia email + contrasena por un JWT. Doc EP-6.
+ *
+ * Devuelve el token y nada mas: quien lo guarda es `lib/auth/session.ts`, y
+ * quien lo pide es la server action. Esta funcion no toca cookies — asi se
+ * puede llamar desde un route handler, desde una action o desde un test sin
+ * que el almacenamiento de la sesion se meta en el medio.
+ *
+ * En modo fixtures falla a proposito, con un 501 y no un login falso: una
+ * sesion de demostracion dejaria a alguien mirando un saldo inventado y
+ * creyendo que puede gastarlo (§7.6).
+ */
+export async function loginWithPassword(email: string, password: string): Promise<string> {
+  if (apiMode() === 'fixtures') {
+    throw new AsLabApiError(
+      'NOT_IMPLEMENTED',
+      'No hay API contra la que iniciar sesion: AS Lab esta corriendo con datos de demostracion. Configura AS_LAB_API_URL para entrar con tu cuenta.',
+      501,
+    );
+  }
+
+  if (apiMode() === 'backend-v1') return loginV1(email, password);
+
+  // La v2 del §10.2 todavia no define su endpoint de sesion. Cuando lo haga,
+  // va aca, y ni la action ni la pantalla de login cambian.
+  throw new AsLabApiError('NOT_IMPLEMENTED', 'El login contra la API v2 todavia no esta definido.', 501);
+}
+
+/**
+ * Saldo de la cuenta, en la unidad que diga la API (hoy creditos).
+ *
+ * El token llega **por argumento** y no leyendo la cookie: asi esta funcion
+ * sigue siendo una funcion de sus argumentos y no hay forma de que una
+ * respuesta con datos de una persona termine cacheada para otra (§6.6).
+ *
+ * `null` cuando la API no lo reporta o la consulta falla. El saldo es un dato
+ * que se muestra, no una autorizacion: quien decide si alcanza es el backend
+ * al reservar los creditos.
+ */
+export async function getBalance(token: string): Promise<{ credits: number | null; plan: string | null }> {
+  if (apiMode() === 'backend-v1') return getUserCreditsV1(token);
+  return { credits: null, plan: null };
 }

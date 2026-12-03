@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createRun, estimateRun, getScraper, getScrapers } from '@/lib/api/server';
 import { createRunSchema } from '@/lib/contract/runs';
 import { AsLabApiError } from '@/lib/contract/errors';
+import { getSession } from '@/lib/auth/session';
 import { z } from 'zod';
 
 /* ============================================================================
@@ -15,7 +16,15 @@ import { z } from 'zod';
    los datos; las llamadas del cliente quedan iguales.
 
    Errores con el cuerpo uniforme del doc §10.1.
+
+   `dynamic = 'force-dynamic'`: desde que el estimado mira el saldo de la
+   sesion, la respuesta depende de QUIEN pregunta. Un route handler que Next
+   decidiera cachear le serviria el saldo de una persona a otra (§6.6). Leer
+   cookies ya lo vuelve dinamico, pero esto lo deja escrito y no depende de
+   que el proximo cambio siga leyendolas.
    ========================================================================= */
+
+export const dynamic = 'force-dynamic';
 
 function errorResponse(err: unknown) {
   if (err instanceof AsLabApiError) {
@@ -94,7 +103,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
       const input = z
         .object({ scraper_slug: z.string().min(1), max_records_total: z.number().int().positive() })
         .parse(body);
-      return NextResponse.json(await estimateRun(input.scraper_slug, input.max_records_total));
+
+      // El token se lee ACA, en el borde, y se le pasa al gateway como
+      // argumento. El gateway no sabe que existen las cookies (§6.6).
+      const session = await getSession();
+      return NextResponse.json(
+        await estimateRun(input.scraper_slug, input.max_records_total, session?.token),
+      );
     }
 
     if (path.join('/') === 'runs') {

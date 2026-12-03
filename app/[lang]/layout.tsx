@@ -2,8 +2,9 @@ import { notFound } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import { isLocale, locales, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
-import { apiMode } from '@/lib/api/server';
-import { Footer, Navbar } from '@/components/site/chrome';
+import { apiMode, getBalance } from '@/lib/api/server';
+import { getSession } from '@/lib/auth/session';
+import { Footer, Navbar, type NavSession } from '@/components/site/chrome';
 
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
@@ -22,6 +23,26 @@ export default async function LangLayout({
   const t = getDictionary(lang as Locale);
   const mode = apiMode();
 
+  // ── La sesion, resuelta una vez por request ──────────────────────────────
+  // El token se lee aca, en el borde, y lo que baja al navbar es solo el email
+  // y el saldo. El JWT no sale de este archivo (§12.1).
+  //
+  // Si la consulta de saldo falla, la sesion sigue abierta con el saldo sin
+  // informar: que la API de creditos este caida no es motivo para echar a
+  // alguien ni para mostrarle un 0 que seria mentira.
+  const session = await getSession();
+  let navSession: NavSession | null = null;
+
+  if (session) {
+    let credits: number | null = null;
+    try {
+      credits = (await getBalance(session.token)).credits;
+    } catch {
+      credits = null;
+    }
+    navSession = { email: session.email, credits };
+  }
+
   // Un aviso por modo, y ninguno cuando la API ya cumple el contrato. Lo que
   // se dice cambia porque lo que falta es distinto: con fixtures falta la API
   // entera; con la v1 falta el dato de salud, que es el que sostiene el
@@ -38,7 +59,7 @@ export default async function LangLayout({
        de marca (ver app/globals.css). La zona app, cuando exista, no lleva este
        atributo y hereda las superficies claras por defecto. */
     <div data-zone="public" className="min-h-screen bg-[var(--surface)] text-[var(--text)]">
-      <Navbar t={t} lang={lang as Locale} />
+      <Navbar t={t} lang={lang as Locale} session={navSession} />
 
       {/* Aviso honesto. Un demo que se hace pasar por producto termina en una
           decision tomada sobre datos inventados; una API a medias que se hace

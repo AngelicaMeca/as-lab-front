@@ -104,19 +104,53 @@ async function mapLimit<A, B>(items: A[], limit: number, task: (item: A) => Prom
   return out;
 }
 
-async function v1<T>(path: string, revalidate?: number): Promise<T> {
+type V1Options = {
+  /** Segundos de cache ISR. Omitido = `no-store`. */
+  revalidate?: number;
+  /** JWT del usuario. Llega por argumento, NUNCA leyendo cookies aca (§6.6). */
+  token?: string;
+  method?: 'GET' | 'POST';
+  /** Cuerpo ya serializado, con su propio content-type. */
+  body?: { contentType: string; raw: string };
+};
+
+async function v1<T>(path: string, opts: V1Options = {}): Promise<T> {
   if (!API_URL) throw new AsLabApiError('NO_API_URL', 'AS_LAB_API_URL no esta configurada.', 500);
+
+  const { revalidate, token, method = 'GET', body } = opts;
+
+  // Una respuesta que depende de QUIEN pregunta no puede entrar nunca en la
+  // cache de ISR, o el saldo de una persona se le sirve a otra (§6.6). Esto no
+  // es una optimizacion que se pueda relajar: es la invariante.
+  const cacheable = revalidate !== undefined && !token;
 
   const once = () =>
     fetch(`${API_URL}${path}`, {
-      headers: { accept: 'application/json' },
-      ...(revalidate === undefined ? { cache: 'no-store' } : { next: { revalidate } }),
+      method,
+      headers: {
+        accept: 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(body ? { 'content-type': body.contentType } : {}),
+      },
+      ...(body ? { body: body.raw } : {}),
+      ...(cacheable ? { next: { revalidate } } : { cache: 'no-store' }),
     });
 
   let res: Response;
   try {
     res = await once();
-  } catch {
+  } catch (first) {
+    // El reintento solo vale para GET. Repetir un POST de login no tiene
+    // costo, pero repetir cualquier otro POST si lo tendria, asi que la regla
+    // se ata al metodo y no a la buena intencion de quien llama.
+    if (method !== 'GET') {
+      throw new AsLabApiError(
+        'BACKEND_UNREACHABLE',
+        `No se pudo contactar la API en ${API_URL}. Verifica que el backend este corriendo (o que el tunel SSH siga abierto).`,
+        503,
+        { cause: String(first) },
+      );
+    }
     // Un reintento, y uno solo. Por el tunel SSH se cae alguna conexion suelta
     // y un GET de catalogo es idempotente, asi que repetirlo no tiene costo.
     // Si falla dos veces es que la API no esta, y eso hay que decirlo.
@@ -133,19 +167,19 @@ async function v1<T>(path: string, revalidate?: number): Promise<T> {
     }
   }
 
-  const body = (await res.json().catch(() => null)) as Envelope<T> | null;
+  const payload = (await res.json().catch(() => null)) as Envelope<T> | null;
 
-  if (!res.ok || !body || body.success === false) {
+  if (!res.ok || !payload || payload.success === false) {
     throw new AsLabApiError(
       'UPSTREAM_ERROR',
-      body?.message || `La API respondio ${res.status} en ${path}.`,
+      payload?.message || `La API respondio ${res.status} en ${path}.`,
       res.status === 200 ? 502 : res.status,
       undefined,
       res.headers.get('x-request-id') ?? undefined,
     );
   }
 
-  return body.data;
+  return payload.data;
 }
 
 export async function backendAlive(): Promise<boolean> {
@@ -360,12 +394,12 @@ export type BackendCatalog = {
  * lista no trae los inputs. Las dos llamadas van cacheadas.
  */
 export async function getBackendCatalog(): Promise<BackendCatalog> {
-  const companies = await v1<V1CompanyMap>('/api/v1/company/list-with-crawlers', CATALOG_REVALIDATE_S);
+  const companies = await v1<V1CompanyMap>('/api/v1/company/list-with-crawlers', { revalidate: CATALOG_REVALIDATE_S });
   const entries = Object.values(companies ?? {});
 
   const crawlerRows = await mapLimit(entries, MAX_IN_FLIGHT, async (company) => {
     try {
-      return await v1<V1Crawler[]>(`/api/v1/company/${company.company_id}/crawlers`, CATALOG_REVALIDATE_S);
+      return await v1<V1Crawler[]>(`/api/v1/company/${company.company_id}/crawlers`, { revalidate: CATALOG_REVALIDATE_S });
     } catch {
       // Si una empresa falla, el resto del catalogo sigue sirviendo. Los
       // scrapers de esa empresa quedan sin tipo ni inputs, no desaparecen.
@@ -496,20 +530,149 @@ export async function getBackendScraper(slug: string): Promise<ScraperDetail | n
 /**
  * Techo de costo. Misma formula que `run_service.estimate_credits` del backend
  * (registros x precio por registro, redondeo a entero), porque la v1 solo
- * expone `preview_run()` por MCP y no por REST.
+ * expone `preview_run()` por MCP y no por REST.                      -> T-1.6
  *
- * El saldo viaja en `null`: sale de `GET /api/v1/usuario/user_credits_and_subscription`,
- * que pide sesion, y AS Lab todavia no tiene login (EP-6). Afirmar "te alcanza"
- * sin haber mirado el saldo seria inventarlo.
+ * `balance` es el saldo real de `getUserCreditsV1` cuando hay sesion, y `null`
+ * cuando no la hay. Esa diferencia es el motivo del login: afirmar "te alcanza"
+ * sin haber mirado el saldo seria inventarlo, asi que sin sesion
+ * `sufficient_balance` viaja en `null` y no en `true`.
+ *
+ * `computed_by` sigue siendo `'front'` AUNQUE haya sesion, y a proposito: lo
+ * que la sesion cambia es de donde sale el SALDO, no quien calcula el TECHO.
+ * El techo lo sigue calculando AS Lab porque la v1 no lo expone por HTTP.
+ * Marcarlo `'api'` seria atribuirle a la API un numero que no devolvio.
  */
-export function estimateFromBackend(pricePer1k: number, maxRecords: number) {
+export function estimateFromBackend(pricePer1k: number, maxRecords: number, balance: number | null) {
   const credits = Math.round((maxRecords * pricePer1k) / 1000);
   return {
     max_records: maxRecords,
     max_cost: credits,
-    balance: null,
+    balance,
     unit: 'credits' as const,
-    sufficient_balance: null,
+    // Con saldo conocido se puede comparar; sin saldo no se afirma nada.
+    sufficient_balance: balance === null ? null : credits <= balance,
     computed_by: 'front' as const,
+  };
+}
+
+/* ── Sesion ───────────────────────────────────────────────────────────────── */
+
+/**
+ * `POST /api/auth/` — form-encoded, `email` + `password`.
+ *
+ * Tiene DOS rarezas que obligan a no usar el helper `v1()`:
+ *
+ *   1. **La respuesta OK no viene en el sobre.** `auth_router.login` devuelve
+ *      `Token(access_token, token_type)` plano, sin `{success, result, data}`.
+ *      `v1()` devuelve `payload.data`, que aca seria `undefined`.
+ *   2. **El error SI viene en el sobre**, porque el router no re-levanta la
+ *      excepcion: devuelve `ErrorResponse(message="Error al iniciar sesion",
+ *      code=400)` y `error_status_middleware` convierte ese `code` en el status
+ *      HTTP. Asi que un 400 trae sobre y un 200 no.
+ *
+ * ── Y LA RAREZA QUE IMPORTA DE VERDAD ─────────────────────────────────────
+ *
+ * `auth_service.generate_token` distingue los dos casos de fallo:
+ *
+ *     if not user:          -> 400 "Incorrect email/username or password"
+ *     if not user.activo:   -> 400 "User is not active"
+ *
+ * pero `auth_router.login` **tapa los dos** con el mismo
+ * `message: "Error al iniciar sesion"`; el detail solo va al log del servidor.
+ * El front no puede distinguir contrasena equivocada de cuenta sin activar, y
+ * por eso el mensaje de la UI tiene que cubrir los dos casos sin mentir en
+ * ninguno (§6.4, RNF-USA-03).
+ *
+ * Que `verify_email` no ponga `activo = True` es la Q9, con dueno asignado.
+ * No es algo que el front pueda arreglar: pedirlo es feedback para el backend.
+ *                                                        -> Q9 / T-1.6
+ *
+ * Nunca se loguea la contrasena, ni el token, ni el cuerpo de la respuesta.
+ */
+export async function loginV1(email: string, password: string): Promise<string> {
+  if (!API_URL) throw new AsLabApiError('NO_API_URL', 'AS_LAB_API_URL no esta configurada.', 500);
+
+  const form = new URLSearchParams({ email, password });
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/auth/`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: form.toString(),
+      cache: 'no-store',
+    });
+  } catch (cause) {
+    throw new AsLabApiError(
+      'BACKEND_UNREACHABLE',
+      `No se pudo contactar la API en ${API_URL}. Verifica que el backend este corriendo (o que el tunel SSH siga abierto).`,
+      503,
+      { cause: String(cause) },
+    );
+  }
+
+  const payload = (await res.json().catch(() => null)) as
+    | { access_token?: unknown; token_type?: unknown; success?: boolean; message?: string }
+    | null;
+
+  if (res.status === 400) {
+    // El unico caso que la UI trata distinto, y con un solo mensaje porque el
+    // backend no distingue. `INVALID_CREDENTIALS` es nuestro codigo, no suyo.
+    throw new AsLabApiError('INVALID_CREDENTIALS', 'Email o contrasena incorrectos.', 400);
+  }
+
+  if (!res.ok || !payload) {
+    throw new AsLabApiError(
+      'UPSTREAM_ERROR',
+      payload?.message || `La API respondio ${res.status} al iniciar sesion.`,
+      res.status === 200 ? 502 : res.status,
+      undefined,
+      res.headers.get('x-request-id') ?? undefined,
+    );
+  }
+
+  if (typeof payload.access_token !== 'string' || !payload.access_token) {
+    // 200 sin token: la API cambio de forma. Falla aca con un mensaje claro en
+    // vez de dejar una sesion vacia que rompe tres pantallas mas adelante.
+    throw new AsLabApiError('UPSTREAM_ERROR', 'La API no devolvio un token al iniciar sesion.', 502);
+  }
+
+  return payload.access_token;
+}
+
+/** `GET /api/v1/usuario/user_credits_and_subscription`. Este SI usa el sobre. */
+type V1Credits = {
+  available_credits: number | null;
+  reserved_credits: number | null;
+  active_subscription: { plan_name?: string | null } | null;
+  available_plans: unknown[];
+};
+
+/**
+ * Saldo real de la cuenta, en CREDITOS.
+ *
+ * `available_credits` ya viene neto: `credits_service.get_available_credits`
+ * suma las pools no vencidas y le resta `reserved_credits`. No hay que
+ * restarle nada mas aca, y restarlo de nuevo mostraria menos saldo del que hay.
+ *
+ * El endpoint pide sesion (`get_current_active_user`) pero **no pide el scope
+ * `client`**: el saldo se puede leer con cualquier cuenta activa. Correr un
+ * scraper si lo pide, y eso es T-7.2.
+ *
+ * Cuanto vale un credito en dolares es la **Q2** (dueno: Francisco). Mientras
+ * siga abierta, el saldo se muestra en creditos y no se convierte.
+ */
+export async function getUserCreditsV1(token: string): Promise<{ credits: number | null; plan: string | null }> {
+  const data = await v1<V1Credits>('/api/v1/usuario/user_credits_and_subscription', { token });
+
+  return {
+    credits: typeof data?.available_credits === 'number' ? data.available_credits : null,
+    plan:
+      data?.active_subscription && typeof data.active_subscription.plan_name === 'string'
+        ? data.active_subscription.plan_name
+        : null,
   };
 }

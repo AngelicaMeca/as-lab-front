@@ -14,7 +14,6 @@ export const es = {
     pricing: 'Precios',
     docs: 'Docs',
     login: 'Entrar',
-    signup: 'Crear cuenta',
   },
   landing: {
     eyebrow: 'AUTOScraping Lab',
@@ -118,12 +117,52 @@ export const es = {
     booleanYes: 'Sí',
     booleanNo: 'No',
     unsupportedField: 'Este campo todavía no se puede cargar desde la web.',
-    estimateLocal: 'Calculado por AS Lab con el precio del catálogo: la API todavía no expone la estimación por HTTP.',
+    estimateLocal:
+      'Techo calculado por AS Lab con la misma fórmula que usa el backend (registros × precio del catálogo), porque la API todavía no expone la estimación por HTTP.',
+  },
+  /** Pantalla de login y lo que la sesion habilita. EP-6. */
+  auth: {
+    eyebrow: 'Tu cuenta',
+    title: 'Entrá a AS Lab',
+    subtitle: 'Con la sesión abierta ves tu saldo real de créditos y podés ejecutar los scrapers del catálogo.',
+    emailLabel: 'Email',
+    emailPlaceholder: 'vos@empresa.com',
+    passwordLabel: 'Contraseña',
+    submit: 'Entrar',
+    submitting: 'Entrando…',
+    unlocksTitle: 'Qué destraba la sesión',
+    unlocks: [
+      'Ejecutar scrapers con tu cuenta.',
+      'Ver tu saldo real de créditos, no una estimación.',
+    ],
+    noAccountTitle: 'Todavía no hay registro abierto',
+    noAccountBody:
+      'Las cuentas de AS Lab las damos de alta nosotros, una por una. Escribinos y la activamos.',
+    noAccountCta: 'Pedir una cuenta',
+    browseTitle: 'El catálogo se ve sin entrar',
+    browseBody: 'Podés recorrer los scrapers, ver qué devuelven y cuánto cuestan sin cuenta.',
+    browseCta: 'Ver el catálogo',
+    errors: {
+      invalid_email: 'Escribí un email válido.',
+      missing_password: 'Falta la contraseña.',
+      invalid_credentials:
+        'Email o contraseña incorrectos. Si tu cuenta es nueva, puede que todavía no esté activada: escribinos y la activamos.',
+      no_api:
+        'No hay API contra la que iniciar sesión: AS Lab está corriendo con datos de demostración.',
+      unreachable: 'No se pudo contactar la API. Volvé a intentar en un momento.',
+      unexpected: 'Algo falló de nuestro lado al iniciar sesión. Volvé a intentar.',
+    },
+  },
+  /** Encabezado con sesion abierta. */
+  session: {
+    signedInAs: 'Sesión de',
+    creditsUnknown: 'saldo sin informar',
+    logout: 'Salir',
   },
   provisional: {
     v1Label: 'Catálogo real, salud sin verificar',
     v1Body:
-      'Los scrapers y los precios salen de la API real de AS Lab. Esa API todavía no reporta salud de scrapers (solo activo o pausado) ni los pausados, así que no podemos decirte qué está verificado. Los precios están en créditos, la unidad del backend; cuánto vale un crédito en dólares es parte del modelo de negocio todavía abierto. Las corridas necesitan cuenta y el login no está hecho.',
+      'Los scrapers y los precios salen de la API real de AS Lab. Esa API todavía no reporta salud de scrapers (solo activo o pausado) ni los pausados, así que no podemos decirte qué está verificado. Los precios están en créditos, la unidad del backend; cuánto vale un crédito en dólares es parte del modelo de negocio todavía abierto. Las corridas necesitan cuenta: el login ya funciona, lanzarlas todavía no (T-7.2).',
     label: 'Datos de demostración',
     body: 'La API v2 todavía no existe (EP-5). El catálogo y los precios que ves son fixtures con la salud real de la auditoría del 18/11/2026. Los precios son provisorios hasta que se cierre el modelo de negocio.',
   },

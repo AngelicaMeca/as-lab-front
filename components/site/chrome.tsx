@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { ExternalLink, FlaskConical } from 'lucide-react';
+import { ExternalLink, FlaskConical, LogIn, LogOut, Wallet } from 'lucide-react';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
 import { BrandBar } from '@/components/brand/brand';
+import { logoutAction } from '@/lib/auth/actions';
 
 /* ============================================================================
    CHROME DE LA ZONA PUBLICA
@@ -18,7 +19,19 @@ import { BrandBar } from '@/components/brand/brand';
 
 const SITE_URL = 'https://autoscraping.com';
 
-export function Navbar({ t, lang }: { t: Dictionary; lang: Locale }) {
+/** Lo que el navbar necesita saber de la sesion: nada mas que esto. */
+export type NavSession = { email: string; credits: number | null };
+
+export function Navbar({
+  t,
+  lang,
+  session,
+}: {
+  t: Dictionary;
+  lang: Locale;
+  /** `null` = nadie entro. El navbar no lee cookies: le llega resuelto. */
+  session: NavSession | null;
+}) {
   const otherLang: Locale = lang === 'es' ? 'en' : 'es';
 
   return (
@@ -53,12 +66,57 @@ export function Navbar({ t, lang }: { t: Dictionary; lang: Locale }) {
               {otherLang}
             </Link>
 
-            <Link
-              href={`/${lang}/scrapers`}
-              className="brand-tile inline-flex h-9 items-center rounded-full px-4 text-sm font-medium text-white transition-[filter] hover:brightness-110"
-            >
-              {t.nav.signup}
-            </Link>
+            {session ? (
+              /* ── Con sesion: quien sos, cuanto tenes, y como salir ──
+                 El saldo va con su unidad al lado y no como un numero suelto:
+                 "40" no dice nada, "40 creditos" si. Cuando la v1 no lo
+                 informa se dice eso, en vez de mostrar un 0 que seria falso.
+                 Y el icono acompana al texto, porque el color nunca es el
+                 unico portador de informacion (RNF-USA-02). */
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span
+                  className="hidden max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-white/20 px-3 py-1 text-xs text-white sm:inline-flex"
+                  title={`${t.session.signedInAs} ${session.email}`}
+                >
+                  <Wallet className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden />
+                  <span className="truncate">{session.email}</span>
+                  <span className="shrink-0 text-white/50" aria-hidden>
+                    ·
+                  </span>
+                  <span className="shrink-0 font-medium">
+                    {session.credits === null
+                      ? t.session.creditsUnknown
+                      : `${new Intl.NumberFormat(lang === 'es' ? 'es-AR' : 'en-US', {
+                          maximumFractionDigits: 0,
+                        }).format(session.credits)} ${t.units.credits}`}
+                  </span>
+                </span>
+
+                {/* POST, no un link GET: con GET, cualquier <img> o prefetch de
+                    un tercero te cerraria la sesion sin que la toques (§6.4). */}
+                <form action={logoutAction}>
+                  <input type="hidden" name="lang" value={lang} />
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 px-3.5 text-sm font-medium text-white transition-colors hover:bg-white/10"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden />
+                    <span className="hidden sm:inline">{t.session.logout}</span>
+                  </button>
+                </form>
+              </div>
+            ) : (
+              /* Sin sesion el CTA es ENTRAR, no "crear cuenta": el registro no
+                 esta abierto (§4). Un boton que ofrece crear una cuenta que
+                 despues no se puede usar genera soporte, no clientes. */
+              <Link
+                href={`/${lang}/login`}
+                className="brand-tile inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-white transition-[filter] hover:brightness-110"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden />
+                {t.nav.login}
+              </Link>
+            )}
           </div>
         </nav>
       </div>

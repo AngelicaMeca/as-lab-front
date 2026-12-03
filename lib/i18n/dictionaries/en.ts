@@ -9,7 +9,6 @@ export const en: Dictionary = {
     pricing: 'Pricing',
     docs: 'Docs',
     login: 'Log in',
-    signup: 'Sign up',
   },
   landing: {
     eyebrow: 'AUTOScraping Lab',
@@ -110,12 +109,48 @@ export const en: Dictionary = {
     booleanYes: 'Yes',
     booleanNo: 'No',
     unsupportedField: 'This field cannot be filled from the web yet.',
-    estimateLocal: 'Computed by AS Lab from the catalog price: the API does not expose the estimate over HTTP yet.',
+    estimateLocal:
+      'Ceiling computed by AS Lab with the same formula the backend uses (records × catalog price), because the API does not expose the estimate over HTTP yet.',
+  },
+  auth: {
+    eyebrow: 'Your account',
+    title: 'Sign in to AS Lab',
+    subtitle: 'With a session open you see your real credit balance and can run the scrapers in the catalog.',
+    emailLabel: 'Email',
+    emailPlaceholder: 'you@company.com',
+    passwordLabel: 'Password',
+    submit: 'Sign in',
+    submitting: 'Signing in…',
+    unlocksTitle: 'What a session unlocks',
+    unlocks: [
+      'Run scrapers under your account.',
+      'See your real credit balance, not an estimate.',
+    ],
+    noAccountTitle: 'Sign-up is not open yet',
+    noAccountBody: 'We create AS Lab accounts one by one. Get in touch and we will set yours up.',
+    noAccountCta: 'Request an account',
+    browseTitle: 'The catalog is open without signing in',
+    browseBody: 'Browse the scrapers, see what they return and what they cost, no account needed.',
+    browseCta: 'Browse the catalog',
+    errors: {
+      invalid_email: 'Enter a valid email.',
+      missing_password: 'Your password is missing.',
+      invalid_credentials:
+        'Wrong email or password. If your account is new it may not be activated yet: get in touch and we will activate it.',
+      no_api: 'There is no API to sign in against: AS Lab is running on demo data.',
+      unreachable: 'Could not reach the API. Try again in a moment.',
+      unexpected: 'Something failed on our side while signing in. Please try again.',
+    },
+  },
+  session: {
+    signedInAs: 'Signed in as',
+    creditsUnknown: 'balance not reported',
+    logout: 'Sign out',
   },
   provisional: {
     v1Label: 'Real catalog, unverified health',
     v1Body:
-      'Scrapers and prices come from the real AS Lab API. That API does not report scraper health yet (only active or paused) and does not list paused ones, so we cannot tell you what is verified. Prices are in credits, the backend unit; what a credit is worth in dollars is part of the business model still open. Runs need an account and login is not built.',
+      'Scrapers and prices come from the real AS Lab API. That API does not report scraper health yet (only active or paused) and does not list paused ones, so we cannot tell you what is verified. Prices are in credits, the backend unit; what a credit is worth in dollars is part of the business model still open. Runs need an account: login works now, launching them does not yet (T-7.2).',
     label: 'Demo data',
     body: 'The v2 API does not exist yet (EP-5). The catalog and prices you see are fixtures carrying the real health from the 18/11/2026 audit. Prices are provisional until the business model is settled.',
   },
