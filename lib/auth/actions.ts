@@ -136,7 +136,13 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   // `redirect` tira una excepcion de control de Next: va FUERA del try, o el
   // catch de arriba la trataria como un fallo del login.
-  redirect(`/${lang}/scrapers`);
+  //
+  // Va a la ZONA APP, no al catalogo publico. Quien acaba de iniciar sesion
+  // quiere su panel: sus scrapers, su saldo, sus corridas. Mandarlo a
+  // `/${lang}/scrapers` lo dejaba en la pagina publica, con el chrome del
+  // sitio y el footer de autoscraping.com, sin ninguna senal de haber
+  // entrado mas que el email en el header.
+  redirect(`/${lang}/app/scrapers`);
 }
 
 /**
@@ -150,5 +156,10 @@ export async function logoutAction(formData: FormData): Promise<void> {
   const lang: Locale = typeof rawLang === 'string' && isLocale(rawLang) ? rawLang : defaultLocale;
 
   await clearSessionCookie();
-  redirect(`/${lang}/scrapers`);
+
+  // A la HOME publica, no a `/${lang}/scrapers`: esa URL ahora redirige a
+  // `/${lang}/app/scrapers`, asi que cerrar sesion te devolveria al panel del
+  // que acabas de salir. La home es la unica pagina que sigue siendo
+  // enteramente publica.
+  redirect(`/${lang}`);
 }

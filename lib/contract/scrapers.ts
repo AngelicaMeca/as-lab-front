@@ -123,6 +123,18 @@ export const scraperDetailSchema = scraperSummarySchema.extend({
    */
   output_columns: z.array(z.object({ key: z.string(), label: z.string() })),
   output_example: z.array(z.record(z.string(), z.unknown())),
+  /**
+   * Comando curl de ejemplo, tal como lo arma la API.
+   *
+   * Lo trae la v1 (`curl`) con el token como MARCADOR: la cadena dice
+   * `Bearer YOUR_TOKEN`, no una credencial. Eso es lo que lo hace mostrable
+   * en el navegador sin romper la regla de que el token no sale del servidor.
+   * Si algun dia la API empieza a interpolar el token real, este campo deja
+   * de poder renderizarse y hay que cortarlo en `lib/api/backend.ts`.
+   *
+   * `null` en fixtures: no hay una URL de API que prometer.
+   */
+  curl_example: z.string().nullable(),
   source_repo: z.string().nullable(),
   external_url: z.string().nullable(),
   /** `null` cuando la API no define un limite por scraper (la v1 no tiene columna). */

@@ -63,7 +63,7 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
 
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Link
-              href={`/${lang}/scrapers`}
+              href={`/${lang}/app/scrapers`}
               className="brand-tile inline-flex h-12 items-center gap-2 rounded-full px-7 text-base font-medium text-white transition-[filter] hover:brightness-110"
             >
               {t.landing.ctaCatalog}
@@ -116,7 +116,7 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
           </div>
 
           <Link
-            href={`/${lang}/scrapers`}
+            href={`/${lang}/app/scrapers`}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-violet hover:underline"
           >
             {t.landing.ctaCatalog}

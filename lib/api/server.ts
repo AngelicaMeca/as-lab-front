@@ -1,16 +1,52 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import {
+  isRunnable,
   scraperDetailSchema,
   scraperListSchema,
   type ScraperDetail,
   type ScraperList,
   type ScraperSummary,
 } from '@/lib/contract/scrapers';
-import { runEstimateSchema, runSchema, type CreateRun, type Run, type RunEstimate } from '@/lib/contract/runs';
+import {
+  companyListSchema,
+  groupByCompany,
+  type CompanyList,
+  type CompanySummary,
+} from '@/lib/contract/companies';
+import {
+  runEstimateSchema,
+  runListSchema,
+  runSchema,
+  runStatusSchema,
+  type CreateRun,
+  type Run,
+  type RunEstimate,
+  type RunList,
+  type RunStatus,
+} from '@/lib/contract/runs';
 import { AsLabApiError, apiErrorSchema, ERR } from '@/lib/contract/errors';
+import {
+  purchaseListSchema,
+  PURCHASES_PER_PAGE,
+  type CreditPack,
+  type PurchaseList,
+} from '@/lib/contract/billing';
 import { scraperFixtures } from './fixtures';
-import { estimateFromBackend, getBackendCatalog, getBackendScraper, getUserCreditsV1, loginV1 } from './backend';
+import {
+  estimateFromBackend,
+  getBackendCatalog,
+  getBackendPacks,
+  getBackendPortalUrl,
+  getBackendPurchases,
+  getBackendRunHistory,
+  getBackendScraper,
+  getUserCreditsV1,
+  loginV1,
+  V1_FILTERABLE_STATUSES,
+} from './backend';
 
 /* ============================================================================
    BFF — LA UNICA PUERTA A LA API v2
@@ -201,6 +237,109 @@ export async function getCatalogFacets(): Promise<{ categories: string[] }> {
   return { categories: [...new Set(scraperFixtures.map((s) => s.category))].sort() };
 }
 
+/* ── Empresas (dominios) ──────────────────────────────────────────────────── */
+
+/**
+ * La grilla de dominios de la zona app. Crawlos entra al catalogo por empresa
+ * y recien adentro muestra los scrapers; ver lib/contract/companies.ts.
+ *
+ * NO hay endpoint nuevo: se agrupa el catalogo que ya se pide. En modo v1 se
+ * completa `description` con lo que la misma respuesta de la v1 ya trajo.
+ */
+export const getCompanies = cache(async (): Promise<CompanyList> => {
+  const list = await getScrapers();
+  const companies = groupByCompany(list.data);
+
+  if (apiMode() === 'backend-v1') {
+    const { companyDescriptions, companyMonograms } = await getBackendCatalog();
+    for (const company of companies) {
+      company.description = companyDescriptions.get(company.slug) ?? null;
+
+      // El monograma de color es de Crawlos. El acronimo de la v1 gana sobre
+      // el derivado SOLO si vino: muchas empresas lo tienen vacio.
+      const mono = companyMonograms.get(company.slug);
+      if (mono) {
+        company.logo_color = mono.logo;
+        company.monogram_color = mono.color;
+        if (mono.acronym) company.monogram = mono.acronym.slice(0, 3).toUpperCase();
+      }
+    }
+  }
+
+  return companyListSchema.parse({ data: companies });
+});
+
+/**
+ * Una empresa y sus scrapers. `null` si el dominio no existe, para que la
+ * pagina pueda llamar a notFound() en vez de mostrar una grilla vacia.
+ */
+export async function getCompany(
+  slug: string,
+): Promise<{ company: CompanySummary; scrapers: ScraperSummary[] } | null> {
+  const key = decodeURIComponent(slug).replace(/^www\./, '').toLowerCase();
+
+  const [list, companies] = await Promise.all([getScrapers(), getCompanies()]);
+  const company = companies.data.find((c) => c.slug === key);
+  if (!company) return null;
+
+  const scrapers = list.data
+    .filter((s) => s.domain.replace(/^www\./, '').toLowerCase() === key)
+    // Los que se pueden correr primero, y a igualdad por nombre. Mismo
+    // criterio de catalogo honesto que getScrapers: los caidos se listan al
+    // final y marcados, no desaparecen (doc 1.2 principio 2).
+    .sort((a, b) => Number(isRunnable(b)) - Number(isRunnable(a)) || a.name.localeCompare(b.name));
+
+  return { company, scrapers };
+}
+
+/* ── Suscripcion, packs y compras ─────────────────────────────────────────── */
+
+/**
+ * Compras de creditos de la cuenta (la pantalla de Facturas).
+ *
+ * En fixtures devuelve una lista VACIA a proposito. Los fixtures de este repo
+ * son la auditoria real del catalogo; inventar compras de creditos seria
+ * inventar registros de dinero, y el estado vacio ya dice lo que pasa.
+ */
+export async function getPurchases(token: string, page = 1): Promise<PurchaseList> {
+  if (apiMode() === 'backend-v1') {
+    return getBackendPurchases(token, page, PURCHASES_PER_PAGE);
+  }
+
+  if (!usingFixtures()) {
+    // El §10.2 no define todavia el endpoint de compras. Cuando exista, va aca.
+    throw new AsLabApiError(ERR.NOT_IMPLEMENTED, 'La API v2 todavia no expone las compras.', 501);
+  }
+
+  return purchaseListSchema.parse({ data: [], page: 1, pages: 0, total: 0 });
+}
+
+/** Packs comprables. Vacio fuera de la v1, por la misma razon que arriba. */
+export async function getCreditPacks(token: string): Promise<CreditPack[]> {
+  if (apiMode() === 'backend-v1') return getBackendPacks(token);
+  return [];
+}
+
+/**
+ * URL del portal de pagos de Stripe.
+ *
+ * `null` cuando no se puede obtener, y la pantalla esconde el boton en vez de
+ * ofrecer un enlace que no lleva a ninguna parte. Ojo con el `return_url` que
+ * arma el backend: ver getBackendPortalUrl.
+ */
+export async function getBillingPortalUrl(token: string): Promise<string | null> {
+  if (apiMode() !== 'backend-v1') return null;
+  try {
+    return await getBackendPortalUrl(token);
+  } catch (err) {
+    // Que el portal no se pueda armar NO rompe la pantalla de suscripcion: el
+    // plan y el saldo son datos distintos y se leen igual.
+    const code = err instanceof AsLabApiError ? err.code : 'UNKNOWN';
+    console.error(`[billing] no se pudo obtener el portal de pagos (${code})`);
+    return null;
+  }
+}
+
 /* ── Corridas ─────────────────────────────────────────────────────────────── */
 
 /**
@@ -349,8 +488,75 @@ export async function loginWithPassword(email: string, password: string): Promis
  * `null` cuando la API no lo reporta o la consulta falla. El saldo es un dato
  * que se muestra, no una autorizacion: quien decide si alcanza es el backend
  * al reservar los creditos.
+ *
+ * Va envuelto en `cache()` de React, que memoiza POR REQUEST y por argumento.
+ * No es una optimizacion cosmetica: en la zona app el layout muestra el saldo
+ * en el riel y la pagina de resumen lo muestra en su tarjeta, asi que sin esto
+ * cada vista hace DOS llamadas autenticadas al mismo endpoint. Con `cache` hace
+ * una. Y como la clave es el token, la memoizacion no puede cruzar sesiones ni
+ * sobrevivir al request (§6.6).
  */
-export async function getBalance(token: string): Promise<{ credits: number | null; plan: string | null }> {
-  if (apiMode() === 'backend-v1') return getUserCreditsV1(token);
-  return { credits: null, plan: null };
+export const getBalance = cache(
+  async (token: string): Promise<{ credits: number | null; plan: string | null }> => {
+    if (apiMode() === 'backend-v1') return getUserCreditsV1(token);
+    return { credits: null, plan: null };
+  },
+);
+
+/* ── Historial de corridas ────────────────────────────────────────────────── */
+
+export type RunHistoryParams = {
+  page?: number;
+  perPage?: number;
+  q?: string;
+  status?: RunStatus;
+};
+
+/** Filas por pagina del historial. El diseno del dashboard pide 8. */
+export const RUNS_PER_PAGE = 8;
+
+/**
+ * Doc RF-RES-01: el historial de corridas de la cuenta que pregunta.
+ *
+ * El token llega POR ARGUMENTO y no leyendo la cookie, por la misma razon que
+ * en `getBalance`: asi esta funcion sigue siendo una funcion de sus argumentos
+ * y no hay forma de que el historial de una persona termine cacheado para otra
+ * (§6.6).
+ *
+ * En modo fixtures devuelve una pagina VACIA, y eso es lo correcto: en fixtures
+ * `createRun` tira 501, asi que no se puede haber lanzado nada. Inventar tres
+ * corridas de demostracion con registros y costos haria que una pantalla de
+ * historial se vea igual de llena sin backend que con backend, que es
+ * exactamente la confusion que el aviso de modo existe para evitar.
+ */
+export async function getRunHistory(token: string, params: RunHistoryParams = {}): Promise<RunList> {
+  const page = Math.max(1, Math.trunc(params.page ?? 1));
+  const perPage = Math.min(100, Math.max(1, Math.trunc(params.perPage ?? RUNS_PER_PAGE)));
+
+  if (apiMode() === 'backend-v1') {
+    return getBackendRunHistory(token, { page, perPage, q: params.q, status: params.status });
+  }
+
+  if (!usingFixtures()) {
+    const search = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+    if (params.q?.trim()) search.set('q', params.q.trim());
+    if (params.status) search.set('status', params.status);
+    return apiFetch(`/runs?${search.toString()}`, runListSchema);
+  }
+
+  await fixtureDelay();
+  return runListSchema.parse({ items: [], page, per_page: perPage, total: 0, total_pages: 0 });
+}
+
+/**
+ * Los estados por los que el historial puede filtrar SIN perder filas.
+ *
+ * Depende del modo porque depende de la API: la v1 acepta un solo
+ * `status_filter` y tiene dos estados propios que caen en RUNNING del
+ * contrato, asi que ofrecer "en curso" ahi esconderia las corridas en
+ * TASK_FINISHED. Ver CONTRACT_STATUS_TO_V1 en backend.ts.
+ */
+export function runHistoryFilterableStatuses(): RunStatus[] {
+  if (apiMode() === 'backend-v1') return V1_FILTERABLE_STATUSES;
+  return [...runStatusSchema.options];
 }

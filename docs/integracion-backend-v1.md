@@ -153,6 +153,58 @@ existe y está caído, no concluir que nunca lo tuvimos. Hoy eso no es posible.
 | 10 | Paginación por cursor | `.all()` sin paginar | trae todo y filtra en cliente | RNF-REN-04 |
 | 11 | Cuerpo de error del §10.1 | `{success, result, code, message, data}` | el BFF lo traduce | T-1.6 |
 | 12 | Tipos de input del §10.2 | `array, boolean, country, date, number, object, string, text, url` | mapeados; `object` → `unsupported`, deshabilitado y avisando | ADR-08 |
+| 13 | Slug del scraper en el historial | `ShowUserCrawlerExecution` da `crawler_id` y `crawler_name` | `scraper_slug: null`; **la fila del historial no es un link** | T-1.6 |
+| 14 | `success_rate` por corrida | la columna existe en `crawler_executions` y el webhook la escribe; el schema de salida **no la incluye** | la columna no se muestra | T-1.6 |
+| 15 | Créditos cobrados por corrida | `credits_reservation` y `payment_status` están en la tabla y **no salen** | el historial no puede decir cuánto costó cada corrida | T-1.6 |
+| 16 | Motivo de un fallo | la columna `error` existe y **no se expone** | una corrida fallida no puede decir por qué falló | T-1.6 |
+| 17 | Fechas con zona | `TIMESTAMP` + `datetime.utcnow()` → ISO **sin zona** (`2026-12-08T14:02:11`) | el BFF les pone `Z` antes de validar; sin eso `z.string().datetime()` rechaza el historial entero | T-1.6 |
+| 18 | Paginación por cursor en `/runs` | `page` / `per_page` / `total_pages` | el contrato del historial pagina por número, como la API | T-1.6 |
+
+### El historial de corridas sí existe, y es lo que más cerca está de cerrar
+
+`GET /api/v1/crawler/get_user_crawler_executions` **funciona**: pagina, filtra
+por nombre parcial y por estado, y pide JWT con scope `client`, el mismo que ya
+da el login de EP-6. Por eso el historial de AS Lab (`/{lang}/app/runs`) muestra
+datos reales y no fixtures, a diferencia del lanzamiento.
+
+Dos detalles que valen para T-1.6:
+
+- **`TASK_FINISHED` no tiene traducción limpia al contrato.** En la v1 significa
+  que Bright Data dio el snapshot por `ready` —los registros ya existen— pero la
+  corrida local no está cerrada y `cancel_special_scraper` la sigue aceptando
+  como cancelable. O sea que no es terminal. El front la mapea a `RUNNING`,
+  que es lo único que no miente sobre las dos cosas que la UI decide con ese
+  dato (si sigue polleando y si se puede cancelar), aunque pierda el matiz de
+  que ya hay resultados. Si la v2 quiere ese matiz, necesita un estado propio.
+- **El filtro por estado no es reversible del todo.** `RUNNING` del contrato
+  cubre dos estados de la v1 y el endpoint acepta un solo `status_filter`, así
+  que filtrar por "en curso" dejaría afuera las corridas en `TASK_FINISHED`.
+  El front ofrece solo los estados que la v1 sabe filtrar sin perder filas.
+
+Y tres endpoints que existen y todavía no se usan, porque los tres piden el JWT
+y el JWT no puede salir al navegador (§12.1): hacen falta rutas del BFF que
+hagan de intermediario, y eso es **T-7.2**, junto con el lanzamiento.
+
+| Endpoint | Para qué | Qué falta |
+|---|---|---|
+| `GET /api/v1/crawler/download_records/{execution_id}` | descargar los resultados | ruta del BFF que haga de proxy del stream |
+| `GET /api/v1/crawler/download_input/{execution_id}` | ver con qué se lanzó | ídem |
+| `GET /api/v1/crawler/cancel_run/{execution_id}` | cancelar (RF-EJE-07) | **es un GET y cancela**: el BFF tiene que exponerlo como POST, o un prefetch lo dispara |
+
+Por eso la tabla del historial no tiene columna de acciones: los endpoints
+están, el camino seguro hasta ellos no.
+
+### Lo que no se puede reproducir del dashboard viejo: la API key a la vista
+
+El brief de diseño del dashboard pone la API key en el panel lateral, siempre
+visible, con botón de copiar. **No se puede, y es correcto que no se pueda:**
+los PAT se guardan hasteados (`pat_hashing`, con pepper) y `PATCreateResponse`
+devuelve el token **una sola vez**, al crearlo. Tenerlo visible para siempre
+exigiría guardarlo en claro en algún lado.
+
+Gestionar tokens es su propia pantalla —lista de tokens con nombre, scopes y
+último uso, y el token revelado una vez al crearlo—, no un campo de la barra
+lateral. Los endpoints ya están: `POST`, `GET` y `DELETE /api/v1/pat`.
 
 ### Dos cosas del catálogo del servidor que conviene mirar
 
@@ -258,6 +310,69 @@ La huella del servidor, por si hay que confirmarla con devops:
 `SHA256:4Ucr3Uq5FZ87nxiVy74GMVL8Kd1UfFZjG7UUUnlcZbQ` (ED25519).
 
 ---
+
+### Facturación y packs: los endpoints están, les falta un campo cada uno
+
+Al armar las pantallas de Suscripción y Facturas (la estructura de Crawlos)
+aparecieron cuatro cosas. Los endpoints **existen y devuelven datos reales**;
+lo que falta es chico pero bloquea mostrarlos bien.
+
+| | Dónde | Qué pasa | Qué haría falta |
+|---|---|---|---|
+| B-11 | `GET /usuario/user-credit-purchases` y `GET /payment/get_packs` | **El importe viaja sin moneda.** `price` es un número y nada más. El código comentado del endpoint tenía `currency` de Stripe y se quitó. | Devolver `currency` junto a `price`. Mientras no esté, el front muestra la cifra **sin símbolo**: poner "US$" sería inventarlo (regla 3 de CLAUDE.md) |
+| B-12 | `GET /payment/get_packs` | **No filtra `is_active`.** Hace `query(CCCreditPack).all()`, así que un pack dado de baja sigue apareciendo en la lista. El campo tampoco viaja, así que el front no lo puede filtrar. | Filtrar por `is_active`, o mandar el campo |
+| B-13 | `GET /usuario/user-credit-purchases` | **El estado es el de Stripe, crudo** (`invoice_status`). Llegan valores como `void` y `uncollectible`, que no son ninguno de los cinco estados del contrato. El front los deja en `unknown` ("Sin informar") en vez de forzarlos a un estado parecido: una factura anulada no es una devuelta. | Normalizar a un enum chico, o documentar el conjunto |
+| B-14 | `GET /payment/get_customer_portal_link` | **El `return_url` apunta al dashboard viejo**: `{FRONTEND_URL}/dashboard/subscription`. En AS Lab esa ruta no existe, así que quien entre al portal de Stripe y vuelva cae en un 404. No tiene arreglo desde el front. | Que el `return_url` sea configurable, o apunte a `/{lang}/app/subscription` |
+
+Y una del catálogo, que apareció al agrupar por sitio:
+
+| | Dónde | Qué pasa | Qué haría falta |
+|---|---|---|---|
+| B-15 | `GET /company/list-with-crawlers` | **`company_name` es el dominio**, en los 63 scrapers: "google.com", "mercadolibre.com.ar". No hay nombre de empresa de verdad en ninguna fila. La grilla de sitios muestra entonces el dominio como título y omite la línea del dominio para no repetirlo. El front **no** lo embellece (`google.com` → `Google`) a propósito: eso es inventar la marca, y `dnb.com` no es "Dnb" sino D&B. | Cargar `company_name` con el nombre real, o agregar un campo aparte |
+
+Dos más, de forma y no de datos:
+
+- El endpoint de compras **consulta Stripe una vez por compra** (`PaymentIntent.retrieve` por fila) y además lista *todas* las facturas del cliente para cruzarlas en memoria. El propio código lo marca: `⚠️ OJO: esto trae TODAS las invoices (podría optimizarse)`. Con un historial largo, la pantalla de Facturas va a tardar.
+- Cuando algo falla, devuelve **200 con `success: false`** en vez de un 4xx/5xx. El front ya lo trata como error (lo mira `v1()` en `lib/api/backend.ts`), pero conviene saberlo.
+
+### B-16 — `company_logo` es un color, no una imagen, y a veces el par no se lee
+
+La tabla de empresas guarda tres campos que Crawlos usa para el monograma:
+`logo`, `acronym` y `acronym_color`. **`logo` no es una URL**: es un color de
+fondo en hex (`#0A66C2` para linkedin.com, `#FF9900` para amazon.com). El
+nombre hace pensar lo contrario y vale aclararlo en el contrato de la v2.
+
+Dos cosas más del dato:
+
+- **`acronym_color` no siempre es hex.** En varias empresas (linkedin,
+  google, crunchbase) viene la palabra `white`. Cualquier consumidor que
+  parsee hex a secas se come esas filas.
+- **Algunos pares no se pueden leer.** Hay fondos como `#FFF200` (amarillo
+  puro) donde el color de letra guardado da menos de 4,5:1. El front se queda
+  con el fondo —es la identidad de la empresa— y recalcula la letra a blanco o
+  negro cuando el par no llega (ver `inkFor()` en `lib/contract/companies.ts`).
+  **Eso es un parche del front sobre un dato malo**: la corrección de fondo es
+  revisar los pares en la base.
+
+### B-17 — el `curl` de ejemplo trae el token como marcador, y conviene que siga así
+
+`GET /crawler/get_by_slug/{slug}` devuelve un campo `curl` con el comando
+armado, y el token va como `Bearer YOUR_TOKEN`. Es un marcador, no una
+credencial, y por eso se puede renderizar en el navegador.
+
+Queda anotado porque es una propiedad de la que ahora depende una pantalla. Si
+alguna vez la API empieza a interpolar el token real de quien pregunta, ese
+campo pasa a ser un secreto y no se puede mostrar. `toCurlExample()` en
+`lib/api/backend.ts` lo chequea en cada respuesta y **descarta el ejemplo** si
+el Bearer no es un marcador conocido: preferir no mostrar el comando antes que
+publicar la credencial de alguien.
+
+### El asistente (Bot) quedó sin hacer
+
+`POST /bot/send_message` y `GET /payment/can_use_bot` existen, así que la quinta
+sección del riel de Crawlos es posible. No se hizo en esta pasada: es una
+pantalla de chat entera con streaming, markdown y muro de pago, y el brief
+además la marca como punto de marca a renombrar. Queda como trabajo propio.
 
 ## 6. Preguntas que esto deja sobre la mesa
 

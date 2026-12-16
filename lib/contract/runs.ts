@@ -104,3 +104,83 @@ export const runEstimateSchema = z.object({
   computed_by: z.enum(['api', 'front']),
 });
 export type RunEstimate = z.infer<typeof runEstimateSchema>;
+
+/* ── Historial de corridas ────────────────────────────────────────────────── */
+
+/**
+ * Una fila del historial. Doc RF-RES-01 y entidad `runs` (§9.1).
+ *
+ * Es un subconjunto de `runSchema` y no el mismo schema a proposito: la lista
+ * trae menos campos que el detalle, y fingir que trae todos obligaria a
+ * inventar `credits_reserved`, `progress.requests` y `error_code` para cada
+ * fila. Lo que la API de lista no dice, no esta en el tipo.
+ */
+export const runListItemSchema = z.object({
+  id: z.string(),
+  scraper_name: z.string(),
+  /**
+   * `null` cuando la API de lista no devuelve el slug. Es el caso de la v1:
+   * `ShowUserCrawlerExecution` trae `crawler_id` y `crawler_name`, no el slug,
+   * asi que no se puede linkear la fila al scraper del catalogo. -> T-1.6
+   */
+  scraper_slug: z.string().nullable(),
+  status: runStatusSchema,
+  started_at: z.string().datetime().nullable(),
+  ended_at: z.string().datetime().nullable(),
+  /** Registros obtenidos. `null` mientras la corrida no reporto ninguno. */
+  records: z.number().int().nonnegative().nullable(),
+  inputs_count: z.number().int().nonnegative().nullable(),
+  /** El limite con el que se lanzo. El cobro real nunca lo supera (RF-CRE-02). */
+  max_records: z.number().int().nonnegative().nullable(),
+  /** La ejecuta un proveedor externo (Bright Data), no un scraper propio. */
+  external: z.boolean(),
+});
+export type RunListItem = z.infer<typeof runListItemSchema>;
+
+/**
+ * Doc §10.1 pide paginacion por cursor, y esto pagina por numero de pagina.
+ *
+ * No es un descuido: es lo que la API conectada hace hoy
+ * (`get_user_crawler_executions` recibe `page`/`per_page` y devuelve
+ * `total_pages`). Traducirlo a un cursor falso seria inventar un contrato que
+ * el backend no cumple, y la UI tendria que des-inventarlo para pintar los
+ * numeros de pagina que la v1 ya le da. Queda anotado para T-1.6.
+ */
+export const runListSchema = z.object({
+  items: z.array(runListItemSchema),
+  page: z.number().int().positive(),
+  per_page: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+  total_pages: z.number().int().nonnegative(),
+});
+export type RunList = z.infer<typeof runListSchema>;
+
+/**
+ * Como se agrupan los estados para mostrarlos. El COLOR sale de aca, pero
+ * nunca va solo: cada grupo tiene su icono (RNF-USA-02, regla 7 de CLAUDE.md).
+ *
+ * Existe para que ni el badge ni la tabla comparen estados a mano. Es la misma
+ * razon por la que `isRunnable()` es la unica autoridad sobre ejecutar: un
+ * segundo criterio escrito en un componente es un criterio que se desincroniza.
+ */
+export type RunTone = 'pending' | 'running' | 'ok' | 'partial' | 'failed' | 'stopped';
+
+export function runTone(status: RunStatus): RunTone {
+  switch (status) {
+    case 'QUEUED':
+    case 'STARTING':
+      return 'pending';
+    case 'RUNNING':
+      return 'running';
+    case 'SUCCEEDED':
+      return 'ok';
+    case 'PARTIAL':
+      return 'partial';
+    case 'FAILED':
+    case 'LAUNCH_FAILED':
+    case 'TIMED_OUT':
+      return 'failed';
+    case 'CANCELLED':
+      return 'stopped';
+  }
+}

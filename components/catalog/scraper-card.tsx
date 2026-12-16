@@ -46,6 +46,15 @@ export function ScraperCard({
   const TypeIcon = typeIcon[scraper.type];
   const runnable = isRunnable(scraper);
 
+  // La ficha vive en la zona app, bajo su empresa. El slug de empresa es el
+  // dominio normalizado, igual que en `groupByCompany`. Se arma aca y no se
+  // pasa por `/${lang}/scrapers/${slug}` para no hacer un salto de mas: esa
+  // URL hoy es solo un redirect.
+  const companySlug = scraper.domain.replace(/^www\./, '').toLowerCase();
+  const detailHref =
+    `/${lang}/app/scrapers/${encodeURIComponent(companySlug)}` +
+    `/${encodeURIComponent(scraper.slug)}`;
+
   return (
     <article className="surface-card group flex flex-col gap-4 p-5 transition-colors hover:border-brand-violet/40">
       {/* ── Identidad del sitio ─────────────────────────────────────────── */}
@@ -57,7 +66,7 @@ export function ScraperCard({
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold leading-tight text-[var(--text-strong)]">
             <Link
-              href={`/${lang}/scrapers/${scraper.slug}`}
+              href={detailHref}
               className="hover:text-brand-violet focus-visible:text-brand-violet"
             >
               {scraper.name}
@@ -107,7 +116,7 @@ export function ScraperCard({
             /* Sin onTry (render en servidor, por ejemplo la landing) el boton
                navega al detalle en vez de abrir el panel. */
             <Link
-              href={`/${lang}/scrapers/${scraper.slug}`}
+              href={detailHref}
               className="brand-tile inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium text-white transition-[filter] duration-200 hover:brightness-110"
             >
               {t.catalog.card.try}
@@ -119,7 +128,7 @@ export function ScraperCard({
              boton no miente: dice que no esta disponible y manda al detalle,
              donde se explica por que. */
           <Link
-            href={`/${lang}/scrapers/${scraper.slug}`}
+            href={detailHref}
             className="text-xs font-medium text-[var(--text-muted)] underline decoration-dotted underline-offset-4 hover:text-[var(--text-strong)]"
           >
             {t.catalog.card.unavailable}

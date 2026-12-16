@@ -47,7 +47,7 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
   // ahi aparece tu email y aca abajo te piden credenciales. Si ya entraste, al
   // catalogo, que es a donde te lleva el login igual.
   const status = await getSessionStatus();
-  if (status.state === 'active') redirect(`/${lang}/scrapers`);
+  if (status.state === 'active') redirect(`/${lang}/app/scrapers`);
 
   const t = getDictionary(lang as Locale);
   const fixtures = usingFixtures();
@@ -167,7 +167,7 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{t.auth.browseBody}</p>
             <Link
-              href={`/${lang}/scrapers`}
+              href={`/${lang}/app/scrapers`}
               className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-strong)] underline decoration-[var(--surface-border)] underline-offset-4 hover:decoration-[var(--accent)]"
             >
               {t.auth.browseCta}

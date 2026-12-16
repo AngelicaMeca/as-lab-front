@@ -9,7 +9,15 @@ import {
   type ScraperSummary,
   type ScraperType,
 } from '@/lib/contract/scrapers';
+import { runListSchema, type RunList, type RunStatus } from '@/lib/contract/runs';
 import { AsLabApiError, ERR } from '@/lib/contract/errors';
+import {
+  creditPackSchema,
+  purchaseListSchema,
+  toPurchaseStatus,
+  type CreditPack,
+  type PurchaseList,
+} from '@/lib/contract/billing';
 
 /* ============================================================================
    ADAPTADOR — API v1 DE as-lab-backend
@@ -425,6 +433,20 @@ export type BackendCatalog = {
   categories: string[];
   /** Para que el detalle pueda completar empresa, dominio y categoria. */
   bySlug: Map<string, ScraperSummary>;
+  /**
+   * Descripcion de empresa por dominio normalizado.
+   *
+   * Es el UNICO dato de la grilla de dominios que no se puede derivar del
+   * catalogo, y la v1 ya lo trae en la misma respuesta que se pide igual
+   * (`company_description` de list-with-crawlers), asi que viaja gratis. En
+   * fixtures y en la v2 el mapa viene vacio y la tarjeta se arma sin el.
+   */
+  companyDescriptions: Map<string, string>;
+  /**
+   * Monograma por empresa: color de fondo y color de letra, como los usa
+   * Crawlos. `company_logo` de la v1 guarda un COLOR, no una URL.
+   */
+  companyMonograms: Map<string, { logo: string | null; acronym: string | null; color: string | null }>;
 };
 
 /**
@@ -506,10 +528,29 @@ export async function getBackendCatalog(): Promise<BackendCatalog> {
   // unico que no finge un criterio de relevancia (RF-CAT-05 queda pendiente).
   summaries.sort((a, b) => a.company.localeCompare(b.company) || a.name.localeCompare(b.name));
 
+  const companyDescriptions = new Map<string, string>();
+  const companyMonograms = new Map<string, { logo: string | null; acronym: string | null; color: string | null }>();
+
+  for (const company of entries) {
+    const key = (company.domain ?? company.company_name ?? '').replace(/^www\./, '').toLowerCase();
+    if (!key) continue;
+
+    const text = company.company_description?.trim();
+    if (text) companyDescriptions.set(key, text);
+
+    companyMonograms.set(key, {
+      logo: company.logo?.trim() || null,
+      acronym: company.acronym?.trim() || null,
+      color: company.acronym_color?.trim() || null,
+    });
+  }
+
   return {
     summaries,
     categories: [...new Set(summaries.map((s) => s.category))].sort(),
     bySlug: new Map(summaries.map((s) => [s.slug, s])),
+    companyDescriptions,
+    companyMonograms,
   };
 }
 
@@ -562,6 +603,9 @@ export async function getBackendScraper(slug: string): Promise<ScraperDetail | n
     input_fields: inputFields,
     output_columns: toOutputColumns(detail.output_schema),
     output_example: toOutputExample(detail.output_sample),
+    // La v1 manda el curl listo, con `Bearer YOUR_TOKEN` de marcador. Se
+    // chequea igual: si alguna vez viniera un token de verdad, no se muestra.
+    curl_example: toCurlExample(detail.curl),
     source_repo: null,
     external_url: null,
     default_max_records: null,
@@ -728,4 +772,302 @@ export async function getUserCreditsV1(token: string): Promise<{ credits: number
         ? data.active_subscription.plan_name
         : null,
   };
+}
+
+/* ── Historial de corridas ────────────────────────────────────────────────── */
+
+/**
+ * `GET /api/v1/crawler/get_user_crawler_executions`.
+ *
+ * Este endpoint SI existe y SI devuelve datos reales, a diferencia del
+ * lanzamiento (`createRun`, que necesita T-7.2). Pide JWT con scope `client`.
+ *
+ * Lo que devuelve, campo por campo (`ShowUserCrawlerExecution`):
+ *   execution_id, status, start_at, end_at, crawler_id, crawler_name,
+ *   limit_of_records, total_records, input_number, is_special_crawl
+ *
+ * ── Lo que NO devuelve, y por que importa ──────────────────────────────────
+ *   · SLUG del scraper. Solo `crawler_id` y `crawler_name`, asi que una fila
+ *     del historial no se puede linkear a su scraper del catalogo.  -> T-1.6
+ *   · SUCCESS RATE. La columna existe en la tabla `crawler_executions` y el
+ *     webhook la escribe, pero el schema de salida no la incluye.   -> T-1.6
+ *   · CREDITOS. `credits_reservation` y `payment_status` estan en la tabla
+ *     (son campos de AS Lab Credits) y tampoco salen. O sea que el historial
+ *     no puede decir cuanto costo cada corrida.                     -> T-1.6
+ *   · ERROR. La columna `error` existe y no se expone: una corrida fallida
+ *     no puede decir por que fallo.                                 -> T-1.6
+ */
+type V1Execution = {
+  execution_id: string;
+  status: string;
+  start_at: string | null;
+  end_at: string | null;
+  crawler_id: number | null;
+  crawler_name: string | null;
+  limit_of_records: number | null;
+  total_records: number | null;
+  input_number: number | null;
+  is_special_crawl: boolean | null;
+};
+
+type V1ExecutionPage = {
+  page: number;
+  per_page: number;
+  total: number;
+  total_pages: number;
+  items: V1Execution[];
+};
+
+/**
+ * Normaliza una fecha de la v1 a ISO con zona.
+ *
+ * Hace falta de verdad, no por prolijidad: las columnas son `TIMESTAMP` de
+ * MySQL y el backend las escribe con `datetime.utcnow()`, asi que FastAPI las
+ * serializa SIN zona (`2026-11-18T12:34:56`). `z.string().datetime()` rechaza
+ * eso, asi que sin esta funcion el historial entero falla la validacion del
+ * contrato con un error que no dice nada sobre la causa.
+ *
+ * Se asume UTC porque el backend guarda UTC (`utcnow`), que es lo mismo que
+ * dice la cabecera de la tabla del diseno: "EXECUTION DATE (GMT)".
+ */
+function toIso(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  // Ya trae zona (Z, +03:00, -0300): se respeta.
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(trimmed)) return new Date(trimmed).toISOString();
+  const parsed = new Date(`${trimmed.replace(' ', 'T')}Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+/**
+ * `ExecutionStatus` de la v1 -> `runStatusSchema` del contrato.
+ *
+ * `TASK_FINISHED` es el unico que no tiene traduccion limpia. En la v1
+ * significa que el proveedor externo (Bright Data) dio el snapshot por `ready`
+ * y los registros ya existen, pero la corrida local todavia NO esta cerrada:
+ * `cancel_special_scraper` la sigue aceptando como cancelable. O sea que no es
+ * terminal. Se mapea a RUNNING porque es lo unico que no miente sobre las dos
+ * cosas que la UI decide con este dato —si se sigue polleando y si se puede
+ * cancelar—, aunque pierda el matiz de que ya hay resultados.
+ *
+ * Inventar un estado nuevo en el contrato seria peor: §10.2 define la maquina
+ * de estados y el front no es quien la extiende. Queda anotado para T-1.6.
+ */
+const V1_STATUS_TO_CONTRACT: Record<string, RunStatus> = {
+  CREATED: 'QUEUED',
+  RUNNING: 'RUNNING',
+  TASK_FINISHED: 'RUNNING',
+  COMPLETED: 'SUCCEEDED',
+  FAILED_EXECUTION: 'FAILED',
+  FAILED_LAUNCH: 'LAUNCH_FAILED',
+  STOPPED: 'CANCELLED',
+};
+
+/**
+ * El camino de vuelta, para el filtro por estado.
+ *
+ * No es la inversa exacta del mapa de arriba y no puede serlo: RUNNING del
+ * contrato cubre dos estados de la v1 (RUNNING y TASK_FINISHED) y el endpoint
+ * acepta UN solo `status_filter`. Con RUNNING se manda `RUNNING`, que es el
+ * caso comun; una corrida en TASK_FINISHED no aparece al filtrar por "en
+ * curso". Por eso el filtro de estado del historial ofrece solo los estados
+ * que la v1 sabe filtrar sin perder filas, y no toda la enumeracion.
+ */
+const CONTRACT_STATUS_TO_V1: Partial<Record<RunStatus, string>> = {
+  QUEUED: 'CREATED',
+  RUNNING: 'RUNNING',
+  SUCCEEDED: 'COMPLETED',
+  FAILED: 'FAILED_EXECUTION',
+  LAUNCH_FAILED: 'FAILED_LAUNCH',
+  CANCELLED: 'STOPPED',
+};
+
+/** Los estados que el filtro puede ofrecer sin mentir. Ver el comentario de arriba. */
+export const V1_FILTERABLE_STATUSES = Object.keys(CONTRACT_STATUS_TO_V1) as RunStatus[];
+
+export type RunHistoryQuery = {
+  page: number;
+  perPage: number;
+  /** Filtra por nombre parcial del scraper (la v1 hace el LIKE en servidor). */
+  q?: string;
+  status?: RunStatus;
+};
+
+export async function getBackendRunHistory(token: string, query: RunHistoryQuery): Promise<RunList> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    per_page: String(query.perPage),
+  });
+  if (query.q?.trim()) params.set('crawler_name', query.q.trim());
+
+  const v1Status = query.status ? CONTRACT_STATUS_TO_V1[query.status] : undefined;
+  if (v1Status) params.set('status_filter', v1Status);
+
+  const page = await v1<V1ExecutionPage>(
+    `/api/v1/crawler/get_user_crawler_executions?${params.toString()}`,
+    { token },
+  );
+
+  return runListSchema.parse({
+    page: page.page,
+    per_page: page.per_page,
+    total: page.total,
+    total_pages: page.total_pages,
+    items: (page.items ?? []).map((e) => ({
+      id: e.execution_id,
+      // El nombre puede venir null si el crawler fue borrado; la fila existe
+      // igual y se muestra, porque la corrida ocurrio y se cobro.
+      scraper_name: e.crawler_name ?? `#${e.crawler_id ?? '?'}`,
+      scraper_slug: null,
+      status: V1_STATUS_TO_CONTRACT[e.status] ?? 'FAILED',
+      started_at: toIso(e.start_at),
+      ended_at: toIso(e.end_at),
+      records: e.total_records ?? null,
+      inputs_count: e.input_number ?? null,
+      max_records: e.limit_of_records ?? null,
+      external: Boolean(e.is_special_crawl),
+    })),
+  });
+}
+
+/* ── Suscripcion, packs y compras ─────────────────────────────────────────── */
+
+/**
+ * `GET /api/v1/usuario/user-credit-purchases?page&page_size`.
+ *
+ * Es la pantalla de Facturas del brief (seccion 10), y los datos son reales.
+ * Lo que la v1 NO manda esta anotado en lib/contract/billing.ts: la moneda del
+ * importe, y el `is_active` de los packs.
+ *
+ * El endpoint arma cada fila en el backend y le pega `invoice_pdf` e
+ * `invoice_status` consultando Stripe por cada compra. Si Stripe no responde,
+ * la fila llega SIN esos dos campos en vez de fallar: por eso los dos son
+ * opcionales aca y la pantalla muestra "Sin informar" en vez de un hueco.
+ */
+type V1Purchase = {
+  id: number;
+  purchase_type: string | null;
+  price: number | null;
+  credits_obtained: number | null;
+  purchase_date: string | null;
+  payment_method: string | null;
+  product_name?: string | null;
+  invoice_pdf?: string | null;
+  invoice_status?: string | null;
+};
+
+type V1Purchases = {
+  items: V1Purchase[];
+  pagination: { page: number; page_size: number; total: number; pages: number };
+};
+
+export async function getBackendPurchases(
+  token: string,
+  page: number,
+  pageSize: number,
+): Promise<PurchaseList> {
+  const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+  const data = await v1<V1Purchases>(`/api/v1/usuario/user-credit-purchases?${params.toString()}`, { token });
+
+  const items = (data?.items ?? []).map((p) => {
+    const type = String(p.purchase_type).toLowerCase();
+
+    return {
+      id: String(p.id),
+      type: type === 'subscription' || type === 'pack' ? type : 'unknown',
+      product_name: p.product_name?.trim() || null,
+      credits: typeof p.credits_obtained === 'number' ? p.credits_obtained : null,
+      amount: typeof p.price === 'number' ? p.price : null,
+      // La v1 no manda moneda. Ver la cabecera de lib/contract/billing.ts.
+      amount_currency: null,
+      date: toIsoOrNull(p.purchase_date),
+      payment_method: p.payment_method?.trim() || null,
+      status: toPurchaseStatus(p.invoice_status),
+      receipt_url: p.invoice_pdf?.trim() || null,
+    };
+  });
+
+  const pagination = data?.pagination;
+
+  return purchaseListSchema.parse({
+    data: items,
+    page: pagination?.page ?? page,
+    pages: pagination?.pages ?? 0,
+    total: pagination?.total ?? items.length,
+  });
+}
+
+/**
+ * `GET /api/v1/payment/get_packs`.
+ *
+ * Devuelve TODOS los packs de la tabla, activos y de baja: el endpoint no
+ * filtra `is_active` y el campo no viaja, asi que el front no puede saber
+ * cual esta vigente. Hueco anotado para T-1.6.
+ */
+type V1Pack = { pack_name: string | null; credits: number | null; price: number | string | null; duration: number | null };
+
+export async function getBackendPacks(token: string): Promise<CreditPack[]> {
+  const data = await v1<V1Pack[]>('/api/v1/payment/get_packs', { token });
+
+  return (data ?? [])
+    .filter((p) => Boolean(p?.pack_name))
+    .map((p) =>
+      creditPackSchema.parse({
+        name: String(p.pack_name),
+        credits: typeof p.credits === 'number' ? p.credits : 0,
+        price: p.price === null || p.price === undefined ? null : Number(p.price),
+        price_currency: null,
+        duration_days: typeof p.duration === 'number' && p.duration > 0 ? p.duration : null,
+      }),
+    );
+}
+
+/**
+ * `GET /api/v1/payment/get_customer_portal_link`.
+ *
+ * OJO: el `return_url` que arma el backend apunta a `/dashboard/subscription`,
+ * que es una ruta del dashboard viejo y en AS Lab no existe. Quien entre al
+ * portal y vuelva va a caer en un 404 del front. No tiene arreglo desde aca:
+ * la URL la arma el backend con su `FRONTEND_URL`. Hueco para T-1.6.
+ */
+export async function getBackendPortalUrl(token: string): Promise<string | null> {
+  const data = await v1<{ portal_url?: string | null }>('/api/v1/payment/get_customer_portal_link', { token });
+  return data?.portal_url?.trim() || null;
+}
+
+/** La v1 manda `purchase_date` sin zona. Se asume UTC, como el resto. */
+function toIsoOrNull(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const withZone = /[Zz]|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : `${raw}Z`;
+  const d = new Date(withZone);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Deja pasar el curl de ejemplo solo si NO trae una credencial.
+ *
+ * La v1 arma la cadena con `Bearer YOUR_TOKEN`, un marcador. Pero el campo
+ * viene de la base y nadie garantiza que siga asi, y esto se renderiza en el
+ * navegador: si algun dia aparece un token real, lo que se publica es la
+ * credencial de alguien. Asi que se acepta el marcador y se descarta
+ * cualquier otra cosa que parezca un token.
+ *
+ * Preferir no mostrar el ejemplo antes que mostrar un secreto.
+ */
+function toCurlExample(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+
+  const curl = raw.trim();
+  if (!curl) return null;
+
+  // El token va entre comillas en el comando (`'Authorization: Bearer X'`),
+  // asi que la clase excluye comillas: con `\S+` la captura se llevaba la
+  // comilla de cierre y el marcador legitimo no coincidia con la lista.
+  const bearer = /Bearer\s+([^\s'"]+)/i.exec(curl);
+  if (bearer && !/^(YOUR_TOKEN|<[^>]+>|\$\{?[A-Z_]+\}?|TOKEN|API_KEY)$/i.test(bearer[1]!)) {
+    return null;
+  }
+
+  return curl;
 }

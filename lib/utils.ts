@@ -53,3 +53,36 @@ export function formatPrice(
   if (unit === 'usd') return formatUsd(value);
   return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(value)} ${creditsLabel}`;
 }
+
+/**
+ * Fecha y hora en UTC, para el historial de corridas.
+ *
+ * UTC explicito y no la zona del navegador, por dos razones: el backend guarda
+ * `datetime.utcnow()` y el soporte compara estas fechas con los logs del
+ * servidor, que tambien estan en UTC. Una tabla que muestra la hora local de
+ * quien mira obliga a convertir de cabeza cada vez que alguien reporta un
+ * problema. El rotulo de la columna lo dice, asi que el dato no es ambiguo.
+ */
+export function formatUtc(iso: string | null, lang: 'es' | 'en'): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : 'en-GB', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    // Reloj de 24 h explicito. Sin esto, es-AR rinde las 14:02 como
+    // "02:02 p. m.": correcto pero mas largo que la celda y, sobre todo, mas
+    // lento de comparar contra un log del servidor, que es para lo que alguien
+    // mira esta columna. en-GB ya usa 24 h; asi los dos idiomas coinciden.
+    hour12: false,
+  }).format(d);
+}
+
+/** Entero con separador de miles. Para registros, inputs y limites. */
+export function formatInt(value: number, lang: 'es' | 'en'): string {
+  return new Intl.NumberFormat(lang === 'es' ? 'es-AR' : 'en-US', { maximumFractionDigits: 0 }).format(value);
+}

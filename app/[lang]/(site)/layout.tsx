@@ -12,8 +12,24 @@ export function generateStaticParams() {
 }
 
 /**
+ * Chrome de la ZONA PUBLICA: navbar, aviso de modo y footer.
+ *
+ * Vive en el route group `(site)` y no en `[lang]` a proposito. Cuando estaba
+ * en `[lang]`, la zona app quedaba ANIDADA adentro y heredaba tres cosas que
+ * no le corresponden:
+ *
+ *   1. `data-zone="public"`, que en globals.css reasigna las superficies a la
+ *      paleta OSCURA de marca. La zona app esta hecha para superficies claras
+ *      y densidad alta; renderizaba oscura sin que nadie lo hubiera pedido.
+ *   2. El navbar y el footer comerciales, debajo y arriba del riel.
+ *   3. El aviso de modo DOS veces: el de aca y el del shell de la app.
+ *
+ * No se habia visto nunca porque la zona app redirigia al login antes de
+ * renderizar. `(site)` no cambia ninguna URL: los paréntesis no entran en la
+ * ruta.
+ *
  * Este layout lee la cookie de sesion y muestra el email y el saldo, asi que
- * nada debajo de `[lang]` puede prerenderizarse.
+ * nada debajo de `(site)` puede prerenderizarse.
  *
  * Leer cookies ya lo vuelve dinamico hoy, pero esa invariante queda sostenida
  * por un efecto colateral: el dia que alguien agregue `revalidate` o
@@ -25,7 +41,7 @@ export function generateStaticParams() {
  */
 export const dynamic = 'force-dynamic';
 
-export default async function LangLayout({
+export default async function SiteLayout({
   children,
   params,
 }: {
@@ -91,9 +107,9 @@ export default async function LangLayout({
         : null;
 
   return (
-    /* data-zone="public" cambia las variables de superficie a la paleta oscura
-       de marca (ver app/globals.css). La zona app, cuando exista, no lleva este
-       atributo y hereda las superficies claras por defecto. */
+     /* data-zone="public" cambia las variables de superficie a la paleta oscura
+       de marca (ver app/globals.css). La zona app NO cuelga de este layout
+       justamente para no heredarlo: ver la cabecera del archivo. */
     <div data-zone="public" className="min-h-screen bg-[var(--surface)] text-[var(--text)]">
       <Navbar t={t} lang={lang as Locale} session={navSession} />
 

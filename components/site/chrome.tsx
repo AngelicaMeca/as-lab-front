@@ -68,11 +68,24 @@ export function Navbar({
 
           <div className="flex items-center gap-1 sm:gap-5">
             <Link
-              href={`/${lang}/scrapers`}
+              href={`/${lang}/app/scrapers`}
               className="hidden text-sm text-white transition-colors hover:text-white/75 sm:inline"
             >
               {t.nav.catalog}
             </Link>
+
+            {/* La zona app solo se ofrece con sesion ACTIVA, no con sesion
+                caducada: ese link redirigiria al login, o sea que seria un
+                boton que echa a quien lo toca. Es la unica puerta de entrada
+                al panel desde la zona publica. */}
+            {session?.state === 'active' && (
+              <Link
+                href={`/${lang}/app`}
+                className="hidden text-sm text-white transition-colors hover:text-white/75 sm:inline"
+              >
+                {t.nav.dashboard}
+              </Link>
+            )}
 
             <Link
               href={`/${otherLang}`}
@@ -219,7 +232,7 @@ export function Footer({ t, lang }: { t: Dictionary; lang: Locale }) {
               </h2>
               <ul className="mt-3 space-y-2 text-sm">
                 <li>
-                  <Link href={`/${lang}/scrapers`} className="text-[var(--text)] hover:text-white">
+                  <Link href={`/${lang}/app/scrapers`} className="text-[var(--text)] hover:text-white">
                     {t.nav.catalog}
                   </Link>
                 </li>

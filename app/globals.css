@@ -34,12 +34,39 @@
   --color-brand-navy-soft: #1a1840;
   --color-brand-indigo: #4a7cf7;
 
+  /* ── Violeta como TINTA ─────────────────────────────────────────────────
+     El violeta de marca es un color de relleno, no de texto: #9d62fa sobre
+     blanco da 2,9:1 y #7b5fe8 da 4,3:1, los dos por debajo del 4,5:1 que
+     WCAG 1.4.3 le pide a un texto chico. El badge de "en curso" del
+     historial, que es texto de 12px, caia justo ahi.
+
+     Asi que el violeta tiene dos valores y no uno: el de marca para
+     superficies (gradientes, azulejos, rellenos) y esta tinta para cuando el
+     violeta ES la letra. Mismo tono, oscurecido hasta 5,9:1 sobre blanco.
+     En modo oscuro se invierte (ver el bloque .dark): sobre superficie
+     oscura la tinta tiene que ser mas CLARA que la marca, no mas oscura. */
+  --color-brand-violet-ink: #6a4ad8;
+
   /* ── Salud de scrapers (doc 11.6) ────────────────────────────────────────
      Son estado, no decoracion. Nunca se usan como color de marca.          */
   --color-health-healthy: #16a34a;
   --color-health-degraded: #d97706;
   --color-health-broken: #dc2626;
   --color-health-unknown: #64748b;
+
+  /* ── Salud como TINTA ───────────────────────────────────────────────────
+     Misma razon que --color-brand-violet-ink, y la misma omision corregida:
+     los de arriba son valores de RELLENO. Como texto chico, el verde da
+     3,3:1 sobre blanco y el ambar 3,2:1, y sobre su propio tinte al 10% los
+     cuatro caen abajo de 4,5:1 (WCAG 1.4.3). El badge de estado del
+     historial es texto de 12px, asi que caia justo ahi.
+
+     El peor caso real no es "sobre blanco": es el badge sobre una fila con
+     hover, y estos valores lo cubren tambien. */
+  --color-health-healthy-ink: #0f6b31;
+  --color-health-degraded-ink: #9a5600;
+  --color-health-broken-ink: #b91c1c;
+  --color-health-unknown-ink: #4b5563;
 
   /* ── Tipografia ──────────────────────────────────────────────────────── */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -61,6 +88,25 @@
     var(--color-brand-violet),
     var(--color-brand-violet-deep)
   );
+
+  /* ── Gradiente de CHROMA de la zona app ─────────────────────────────────
+     El riel, la cabecera movil y la tarjeta de saldo son las tres unicas
+     superficies de marca de la zona app, y las tres tienen que sostener
+     texto blanco. Por eso arranca en violet-deep y no en violet: blanco
+     pleno sobre violet da 3,8:1, o sea que el nombre del producto arriba del
+     riel ya fallaba antes de aplicar ninguna opacidad. Arrancando mas abajo
+     y cayendo a navy, el rango va de 4,5:1 a 18,9:1.
+
+     Esta tokenizado porque habia TRES gradientes escritos a mano haciendo
+     este mismo trabajo, con distinta cantidad de paradas y distinta
+     direccion: el del riel y el de la cabecera movil se ven uno al lado del
+     otro en el instante en que se abre el cajon. */
+  --gradient-brand-rail: linear-gradient(
+    to bottom,
+    var(--color-brand-violet-deep),
+    var(--color-brand-navy-soft) 55%,
+    var(--color-brand-navy)
+  );
 }
 
 /* ============================================================================
@@ -70,9 +116,20 @@
    ========================================================================= */
 @layer base {
   :root {
+    /* Ancho del contenido de la zona app. Es un token y no un max-w por
+       pagina porque la barra de aviso de modo vive en el shell y las paginas
+       abajo: con dos valores distintos, el aviso arrancaba 124px a la
+       izquierda del titulo que tenia debajo. */
+    --app-content: 1400px;
+
     --surface: #ffffff;
     --surface-raised: #ffffff;
     --surface-sunken: #f6f7f9;
+    /* La fila apuntada NO puede usar --surface-sunken: es el mismo valor que
+       la cabecera de la tabla, asi que la fila bajo el mouse y el thead se
+       volvian indistinguibles, y el hover dejaba de servir de guia de
+       lectura justo en una tabla de ocho columnas. */
+    --surface-hover: #eef0f4;
     --surface-border: #e4e6eb;
     --text-strong: #0f1222;
     --text: #32364a;
@@ -102,6 +159,7 @@
     --surface: var(--color-brand-navy);
     --surface-raised: color-mix(in oklab, var(--color-brand-navy) 82%, white);
     --surface-sunken: #05070f;
+    --surface-hover: color-mix(in oklab, white 7%, transparent);
     --surface-border: color-mix(in oklab, white 14%, transparent);
     --text-strong: #ffffff;
     --text: color-mix(in oklab, white 86%, transparent);
@@ -116,12 +174,158 @@
     --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 22%, transparent);
     --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 60%, transparent);
     --callout-danger-icon: color-mix(in oklab, var(--color-health-broken) 40%, white);
+
+    /* ── Las tintas, invertidas ──────────────────────────────────────────
+       Esta zona es OSCURA sin ser `.dark`, y ahi esta la trampa: los valores
+       de tinta de :root estan oscurecidos para contrastar sobre blanco, asi
+       que sobre navy hacen lo contrario de lo que se les pide. El violeta
+       tinta sobre navy da 3,2:1 y el rojo tinta 3,0:1.
+
+       Hoy ningun componente de esta zona usa una tinta, asi que no esta
+       roto: esta CARGADO. El primer badge de estado o boton violeta que
+       alguien ponga en el catalogo lo dispara, y el sintoma es texto gris
+       sobre fondo oscuro que nadie va a atribuir a este archivo. */
+    --color-brand-violet-ink: #b69bff;
+    --color-health-healthy-ink: var(--color-health-healthy);
+    --color-health-degraded-ink: var(--color-health-degraded);
+    --color-health-broken-ink: #e87272;
+    --color-health-unknown-ink: #9aa5b4;
   }
 
+  /* ========================================================================
+     ZONA APP — EL HILO DE AUTOSCRAPING.COM
+     ------------------------------------------------------------------------
+     La ESTRUCTURA y el UX son los del dashboard de Crawlos (riel, tres
+     niveles de catalogo, detalle en pestanas, panel de filtros). La PIEL es
+     la de autoscraping.com: navy, violeta de marca, Inter.
+
+     Por que los tokens siguen llamandose `--app-*` y no `--brand-*`: son
+     ROLES de esta zona, no colores. Un componente pide "el violeta de
+     relleno de la app" y no le importa de que paleta sale; cambiar de paleta
+     es cambiar estos ocho valores y nada mas. Ya se hizo una vez.
+
+     TRES COSAS QUE EL NAVY OBLIGA A CAMBIAR, y ninguna es opinable:
+
+     1. EL VIOLETA DE MARCA NO PUEDE SER LETRA. #9d62fa sobre la superficie
+        elevada da 2,99:1 y #7b5fe8 da 2,50:1. Sobre oscuro la tinta tiene
+        que ser mas CLARA que la marca, no mas oscura: por eso
+        `--app-violet-ink` apunta a #b69bff (4,91:1), que es el mismo tono
+        aclarado. Es la trampa que el bloque de la zona publica ya describe.
+
+     2. EL RELLENO VIOLETA USA EL TONO PROFUNDO. Con letra blanca, #9d62fa
+        da 3,78:1 y #7b5fe8 da 4,52:1. El claro queda para el hover, donde
+        el texto ya se leyo.
+
+     3. EL AMBAR LLEVA LETRA NAVY. Blanco sobre #fbcb67 da 1,52:1. Con el
+        navy de marca da 12,48:1. Mismo criterio que antes: el ambar es
+        relleno, nunca fondo de letra clara.
+     ====================================================================== */
+  [data-zone='app'] {
+    /* Roles de color, apuntando a la marca */
+    --app-violet: var(--color-brand-violet-deep);
+    --app-violet-2: var(--color-brand-violet);
+    --app-violet-3: var(--color-brand-violet);
+    --app-violet-ink: var(--color-brand-violet-ink);
+    --app-amber: var(--color-brand-amber);
+    --app-ink-on-amber: var(--color-brand-navy);
+    --app-rail-panel: color-mix(in oklab, white 10%, transparent);
+    --app-avatar-from: var(--color-brand-violet);
+
+    /* Gradientes. El del riel es el de AS Lab, que ya arranca en el violeta
+       profundo justamente para que el texto se lea; no hace falta repuntarlo
+       como habia que hacer con el de Crawlos. */
+    --app-gradient-header: linear-gradient(
+      to right,
+      var(--color-brand-violet-deep),
+      var(--color-brand-navy-soft)
+    );
+    --app-gradient-credits: linear-gradient(
+      to bottom right,
+      var(--color-brand-violet-deep),
+      var(--color-brand-navy-soft) 60%,
+      var(--color-brand-navy)
+    );
+    --app-gradient-avatar: linear-gradient(
+      to bottom right,
+      var(--color-brand-violet),
+      var(--color-brand-violet-deep)
+    );
+
+    /* Superficies: las mismas que la zona publica, para que pasar del sitio
+       al panel no sea cambiar de producto. */
+    --surface: var(--color-brand-navy);
+    --surface-raised: color-mix(in oklab, var(--color-brand-navy) 82%, white);
+    --surface-sunken: #05070f;
+    --surface-hover: color-mix(in oklab, white 7%, transparent);
+    --surface-border: color-mix(in oklab, white 14%, transparent);
+    --text-strong: #ffffff;
+    --text: color-mix(in oklab, white 86%, transparent);
+    --text-muted: color-mix(in oklab, white 58%, transparent);
+
+    /* Tintas invertidas: mismo motivo que la zona publica. Sobre navy, los
+       valores oscurecidos de :root hacen lo contrario de lo que se les pide. */
+    --color-brand-violet-ink: #b69bff;
+    --color-health-healthy-ink: #4ade80;
+    --color-health-degraded-ink: #fbbf24;
+    /* El rojo y el gris van MAS CLAROS que los de la zona publica. Aca las
+       tintas se leen sobre la PILDORA del badge (el estado al 10% sobre la
+       tarjeta), no sobre el navy pelado: ese 10% aclara el fondo y se come
+       el contraste. Con los valores de la zona publica el badge de "fallo"
+       daba 3,69:1 y el de "pendiente" 4,14:1, los dos por debajo de 4,5.
+       Estos dan 5,77 y 6,96. Son los estados de la tabla de corridas: si hay
+       un badge que tiene que leerse de un vistazo es el que dice que algo
+       fallo. */
+    --color-health-broken-ink: #fca5a5;
+    --color-health-unknown-ink: #cbd5e1;
+
+    /* Avisos, con mas tinte y mas borde porque el fondo ya es oscuro. */
+    --callout-warning-bg: color-mix(in oklab, var(--color-health-degraded) 22%, transparent);
+    --callout-warning-border: color-mix(in oklab, var(--color-health-degraded) 60%, transparent);
+    --callout-warning-icon: color-mix(in oklab, var(--color-health-degraded) 45%, white);
+    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 22%, transparent);
+    --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 60%, transparent);
+    --callout-danger-icon: color-mix(in oklab, var(--color-health-broken) 40%, white);
+
+    --accent: var(--color-brand-violet);
+    --accent-contrast: #ffffff;
+    /* El anillo de foco va en la tinta clara: sobre navy, el violeta de
+       marca no llega al 3:1 que pide WCAG 1.4.11. */
+    --focus-ring: var(--color-brand-violet-ink);
+  }
+
+  /* ── Fondo de estrellas con parallax ──────────────────────────────────────
+     Tres capas de radial-gradient a velocidades distintas (50s / 35s / 20s),
+     tamaños de punto 2 / 3 / 4px, igual que Crawlos.
+
+     LA DIFERENCIA: el bloque de prefers-reduced-motion al final. Crawlos
+     anima sin excepcion y el brief lo marca: "conviene revisar que respete
+     prefers-reduced-motion (hoy no lo hace)". Quien declaro que el
+     movimiento le molesta ve el mismo fondo, quieto. */
+  [data-zone='app'] {
+    /* Sobre navy los puntos van CLAROS. Con los violetas sobre fondo blanco
+       de antes no se veria ninguno. */
+    --star-1: rgba(255, 255, 255, 0.45);
+    --star-2: rgba(157, 98, 250, 0.45);
+    --star-3: rgba(182, 155, 255, 0.35);
+  }
+
+  /* OJO: `.dark` todavia no se aplica en ningun lado — no hay toggle ni nadie
+     que ponga la clase. Queda escrito para cuando se conecte, y por eso la
+     superficie oscura que SI existe hoy (zona publica) tiene sus overrides
+     arriba y no aca. */
   .dark {
+    /* Las tintas se aclaran: #6a4ad8 sobre #0e1017 da 2,4:1 y seria
+       ilegible. Es el mismo token porque es el mismo rol —el color cuando es
+       letra— y asi ningun componente tiene que saber en que modo esta. */
+    --color-brand-violet-ink: #b69bff;
+    --color-health-healthy-ink: #4ade80;
+    --color-health-degraded-ink: #fbbf24;
+    --color-health-broken-ink: #f87171;
+    --color-health-unknown-ink: #9aa5b4;
     --surface: #0e1017;
     --surface-raised: #161922;
     --surface-sunken: #090b11;
+    --surface-hover: #1d212b;
     --surface-border: #262a36;
     --text-strong: #f5f6f8;
     --text: #d2d5de;
@@ -167,9 +371,49 @@
     background-image: var(--gradient-brand-bar);
   }
 
+  /*
+   * Relleno de marca SIN halo. Para controles chicos: un cuadrado de
+   * paginacion de 32px con el halo de `brand-tile` queda flotando sobre una
+   * fila de cuadrados planos, porque ese halo esta calibrado para un azulejo
+   * de 56px y en 32px mide casi el tamano del elemento.
+   */
+  .brand-fill {
+    background-image: var(--gradient-brand-violet);
+  }
+
   .brand-tile {
     background-image: var(--gradient-brand-violet);
     box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--color-brand-violet) 55%, transparent);
+  }
+
+  /*
+   * Superficie de marca de la zona app: riel, cabecera movil, tarjeta de
+   * saldo. Trae su propio ANILLO DE FOCO, y eso no es un detalle: el anillo
+   * global es `--focus-ring: var(--color-brand-violet)`, o sea el mismo
+   * violeta que esta superficie usa de fondo. Sobre el tope del riel daba
+   * 1,0:1 — recorrer la navegacion con el teclado era recorrerla a ciegas
+   * (WCAG 2.4.7 y 1.4.11, que le pide 3:1 al anillo).
+   */
+  .brand-surface {
+    background-image: var(--gradient-brand-rail);
+    --focus-ring: #ffffff;
+  }
+
+  /* Cabecera movil de la zona app. En Crawlos el gradiente va a la DERECHA,
+     no abajo como el del riel (seccion 4 del brief). */
+  .app-header-surface {
+    background-image: var(--app-gradient-header);
+    --focus-ring: #ffffff;
+  }
+
+  /* Tarjeta de saldo: el gradiente de tres paradas de la seccion 9. */
+  .app-credits-surface {
+    background-image: var(--app-gradient-credits);
+  }
+
+  /* Avatar del panel de cuenta. */
+  .app-avatar-surface {
+    background-image: var(--app-gradient-avatar);
   }
 
   /* Titulo con degradado recortado, como la web. Solo zona publica. */
@@ -196,5 +440,81 @@
     background-color: var(--surface-raised);
     border: 1px solid var(--surface-border);
     border-radius: var(--radius-card);
+  }
+}
+
+/* ── Capas del fondo de estrellas de la zona app ───────────────────────────
+   Van fuera de @layer base para que las animaciones no queden detras de las
+   utilidades de Tailwind. `inset: -100px` es de Crawlos: sobredimensiona el
+   contenedor para que no se vea el salto del loop. */
+.app-stars {
+  position: absolute;
+  inset: -100px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+  transition: opacity 1000ms ease-in-out;
+}
+
+.dark .app-stars {
+  opacity: 0.4;
+}
+
+.app-stars-layer {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+}
+
+.app-stars-1 {
+  background-image:
+    radial-gradient(circle at 20px 30px, var(--star-1) 2px, transparent 2.5px),
+    radial-gradient(circle at 40px 70px, var(--star-2) 2px, transparent 2.5px),
+    radial-gradient(circle at 50px 160px, var(--star-3) 2px, transparent 2.5px),
+    radial-gradient(circle at 90px 40px, var(--star-1) 2px, transparent 2.5px),
+    radial-gradient(circle at 130px 80px, var(--star-2) 2px, transparent 2.5px),
+    radial-gradient(circle at 160px 120px, var(--star-3) 2px, transparent 2.5px);
+  background-size: 200px 200px;
+  animation: app-pan-stars 50s linear infinite;
+}
+
+.app-stars-2 {
+  background-image:
+    radial-gradient(circle at 100px 150px, var(--star-2) 3px, transparent 3.5px),
+    radial-gradient(circle at 30px 220px, var(--star-1) 3px, transparent 3.5px),
+    radial-gradient(circle at 180px 50px, var(--star-3) 3px, transparent 3.5px),
+    radial-gradient(circle at 250px 280px, var(--star-2) 3px, transparent 3.5px),
+    radial-gradient(circle at 50px 320px, var(--star-1) 3px, transparent 3.5px);
+  background-size: 400px 400px;
+  animation: app-pan-stars 35s linear infinite;
+}
+
+.app-stars-3 {
+  background-image:
+    radial-gradient(circle at 50px 100px, var(--star-3) 4px, transparent 4.5px),
+    radial-gradient(circle at 200px 300px, var(--star-1) 4px, transparent 4.5px),
+    radial-gradient(circle at 350px 500px, var(--star-2) 4px, transparent 4.5px),
+    radial-gradient(circle at 500px 150px, var(--star-3) 4px, transparent 4.5px);
+  background-size: 600px 600px;
+  animation: app-pan-stars 20s linear infinite;
+}
+
+@keyframes app-pan-stars {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-600px);
+  }
+}
+
+/* Lo que Crawlos no tiene. Las estrellas siguen ahi: lo que se detiene es el
+   movimiento, que es lo que la persona pidio que no pase. */
+@media (prefers-reduced-motion: reduce) {
+  .app-stars-1,
+  .app-stars-2,
+  .app-stars-3 {
+    animation: none;
   }
 }

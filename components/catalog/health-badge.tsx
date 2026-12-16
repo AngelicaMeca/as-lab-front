@@ -16,11 +16,20 @@ import { cn } from '@/lib/utils';
    (RNF-USA-02, WCAG 2.1 AA).
    ========================================================================= */
 
+/*
+ * El color va al relleno y al borde; la LETRA usa la tinta del token.
+ *
+ * El icono y el texto ya hacian que el color no fuera el unico portador, pero
+ * no alcanzaba: el rojo de estado como texto da 3,7:1 sobre navy y el gris
+ * 3,6:1, los dos abajo del 4,5:1 que pide WCAG 1.4.3 para texto chico. La
+ * tinta la define cada zona en globals.css, asi que este componente no sabe
+ * si esta sobre navy o sobre blanco.
+ */
 const config = {
-  healthy: { icon: CircleCheck, className: 'border-health-healthy/35 bg-health-healthy/10 text-health-healthy' },
-  degraded: { icon: AlertTriangle, className: 'border-health-degraded/35 bg-health-degraded/10 text-health-degraded' },
-  broken: { icon: CircleX, className: 'border-health-broken/35 bg-health-broken/10 text-health-broken' },
-  unknown: { icon: CircleHelp, className: 'border-health-unknown/35 bg-health-unknown/10 text-health-unknown' },
+  healthy: { icon: CircleCheck, className: 'border-health-healthy/35 bg-health-healthy/10 text-health-healthy-ink' },
+  degraded: { icon: AlertTriangle, className: 'border-health-degraded/35 bg-health-degraded/10 text-health-degraded-ink' },
+  broken: { icon: CircleX, className: 'border-health-broken/35 bg-health-broken/10 text-health-broken-ink' },
+  unknown: { icon: CircleHelp, className: 'border-health-unknown/35 bg-health-unknown/10 text-health-unknown-ink' },
 } as const satisfies Record<Health, { icon: typeof CircleCheck; className: string }>;
 
 export function HealthBadge({
