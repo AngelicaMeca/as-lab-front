@@ -38,6 +38,23 @@
       Este archivo no cambia por eso, pero queda anotado porque es parte del
       mismo desvio.
 
+   5. `rootAsButton`. El original pone SIEMPRE `role="button"` + `aria-label`
+      en la raiz, y eso tiene una consecuencia que no se ve leyendo el
+      markup: ARIA define `button` como "Children Presentational", o sea que
+      los descendientes DESAPARECEN del arbol de accesibilidad. Con texto
+      adentro —un titulo y un parrafo— la card deja de tener contenido para
+      un lector de pantalla y solo queda su `aria-label`.
+
+      Con `rootAsButton={false}` la raiz vuelve a ser un contenedor comun:
+      sin `role`, sin `tabIndex`, sin `aria-label`, sin `aria-pressed` y sin
+      los manejadores de teclado. Los gestos de puntero (tilt, brillo,
+      arrastre, clic para girar) quedan intactos: lo unico que se va es la
+      semantica de boton. Quien la use asi tiene que poner un boton DE VERDAD
+      adentro —ver components/site/principle-cards.tsx—, porque si no la card
+      deja de tener como operarse con teclado.
+
+      Por defecto es `true`, o sea el comportamiento del original.
+
    Nada mas. Los springs, los gestos, la captura de puntero, el calculo de
    velocidad del flick y el corte por `prefers-reduced-motion` estan intactos.
    ========================================================================= */
@@ -93,6 +110,10 @@ export default function FlipCard({
   shadowOpacity = 0.45,
   disabled = false,
   ariaLabel = 'Flip card',
+  /* Cambio 5: ver el encabezado. `false` saca la semantica de boton de la
+     raiz para que el contenido de las caras siga existiendo para un lector
+     de pantalla. */
+  rootAsButton = true,
   className = ''
 }) {
   const reduce = useReducedMotion();
@@ -254,11 +275,11 @@ export default function FlipCard({
   return (
     <div
       ref={rootRef}
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-pressed={shown}
-      aria-label={ariaLabel}
-      aria-disabled={disabled || undefined}
+      role={rootAsButton ? 'button' : undefined}
+      tabIndex={rootAsButton ? (disabled ? -1 : 0) : undefined}
+      aria-pressed={rootAsButton ? shown : undefined}
+      aria-label={rootAsButton ? ariaLabel : undefined}
+      aria-disabled={(rootAsButton && disabled) || undefined}
       className={`flip-card${className ? ` ${className}` : ''}`}
       data-axis={axis}
       data-draggable={draggable && !disabled && !reduce ? '' : undefined}
@@ -276,8 +297,8 @@ export default function FlipCard({
       onPointerLeave={() => {
         if (!grip.current) rest();
       }}
-      onKeyDown={onKeyDown}
-      onClick={onClick}
+      onKeyDown={rootAsButton ? onKeyDown : undefined}
+      onClick={rootAsButton ? onClick : undefined}
       onDragStart={e => e.preventDefault()}
       style={{
         '--fc-w': unit(width),

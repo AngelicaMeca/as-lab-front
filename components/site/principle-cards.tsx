@@ -16,12 +16,30 @@ import { GlassGlyph, type GlassGlyphName } from '@/components/site/glass-glyph';
 
    ES CLIENTE, y por eso SOLO RECIBE STRINGS. No el diccionario entero y
    ninguna funcion: nada de eso cruza la frontera servidor/cliente, y el build
-   no lo detecta —sale en runtime, con HTTP 200 en la mano—. Si algun dia esta
-   firma necesita mas texto, se agregan props de string, no `t`.
+   no lo detecta —sale en runtime, con HTTP 200 en la mano—.
 
    EL VIDRIO NO SE DEFINE ACA. Las dos caras llevan `surface-card`, que es la
    unica receta de vidrio del repo (ver app/globals.css). Lo que esta seccion
    ajusta es un TOKEN sobre el dorso, no un segundo box-shadow.
+
+   ── POR QUE EL BOTON VA ADENTRO Y NO ES LA CARD ────────────────────────────
+   La primera version dejaba que FlipCard pusiera `role="button"` en la raiz,
+   que es lo que hace de fabrica. Se veia bien y funcionaba con teclado, pero
+   rompia la seccion para quien usa lector de pantalla: ARIA define `button`
+   como "Children Presentational", o sea que BORRA a sus descendientes del
+   arbol de accesibilidad. Los tres `h2` desaparecian del esquema de
+   encabezados y el cuerpo de cada principio —el argumento de la landing— no
+   se anunciaba nunca, girada o no. Era peor que el `h2` + `p` que habia
+   antes: una regresion, y exactamente el anti-objetivo del diseño.
+
+   Ahora la raiz es un contenedor comun (`rootAsButton={false}`) y el control
+   es un `<button>` de verdad abajo a la derecha, con `aria-expanded` y
+   `aria-controls`: el patron de divulgacion de siempre. El texto de las dos
+   caras vuelve a existir.
+
+   La card SIGUE girando con un clic en cualquier parte, para quien usa mouse.
+   El boton corta la propagacion del puntero para que ese clic no cuente dos
+   veces: una por el boton y otra por el gesto de la card.
    ========================================================================= */
 
 export type Principle = {
@@ -38,11 +56,7 @@ export type Principle = {
 const GLYPHS = ['shield', 'bolt', 'brackets'] as const satisfies readonly GlassGlyphName[];
 
 /* El indicio de giro. Dibujado aca y no importado de lucide: la iconografia de
-   lucide es justamente lo que esta seccion saco.
-
-   Va con TEXTO al lado, no solo. Una flecha sola deja la affordance a cargo de
-   un dibujo de 14px; `flipHint` la dice con palabras (RNF-USA-02: el color
-   —y la forma— nunca es el unico portador). */
+   lucide es justamente lo que esta seccion saco. */
 function FlipMark() {
   return (
     <svg
@@ -61,12 +75,148 @@ function FlipMark() {
   );
 }
 
-function Hint({ label }: { label: string }) {
+/**
+ * El control de giro. Lleva TEXTO y no solo la flecha: una flecha de 14px
+ * sola deja la affordance a cargo de un dibujo (RNF-USA-02, el color —y la
+ * forma— nunca es el unico portador).
+ *
+ * `stopPropagation` en los eventos de puntero es lo que evita el doble giro:
+ * sin eso, el mismo clic lo cuenta el boton Y el gesto de la card, y la card
+ * vuelve a la cara de la que salio.
+ */
+const FlipButton = React.forwardRef<
+  HTMLButtonElement,
+  { label: string; expanded: boolean; controls: string; onToggle: () => void }
+>(function FlipButton({ label, expanded, controls, onToggle }, ref) {
   return (
-    <span className="mt-auto flex items-center justify-end gap-1.5 pt-4 text-xs font-medium text-[var(--text-muted)]">
+    <button
+      ref={ref}
+      type="button"
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className="mt-auto flex items-center gap-1.5 self-end rounded-full pt-4 text-xs font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
+    >
       {label}
       <FlipMark />
-    </span>
+    </button>
+  );
+});
+
+function PrincipleCard({
+  principle,
+  glyph,
+  flipHint,
+}: {
+  principle: Principle;
+  glyph: GlassGlyphName;
+  flipHint: string;
+}) {
+  /* Controlada, porque ahora hay DOS cosas que la giran: el boton y el gesto
+     de puntero de la card. Con el estado adentro del componente vendorizado,
+     el boton no podria saber en que cara esta para informar `aria-expanded`. */
+  const [flipped, setFlipped] = React.useState(false);
+  const bodyId = React.useId();
+
+  /* EL FOCO VIAJA CON LA CARA. Al girar, la cara que se va queda `inert`, asi
+     que el boton que acaba de apretarse sale del arbol y el foco se cae al
+     <body>: quien navega con teclado pierde el lugar justo al activar el
+     control. Esto lo manda al boton de la cara que entro.
+
+     Solo cuando el giro salio del boton. Si giro por el gesto de puntero,
+     mover el foco seria robarselo a quien no lo pidio. */
+  const frontBtn = React.useRef<HTMLButtonElement>(null);
+  const backBtn = React.useRef<HTMLButtonElement>(null);
+  const moverFoco = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!moverFoco.current) return;
+    moverFoco.current = false;
+    (flipped ? backBtn : frontBtn).current?.focus();
+  }, [flipped]);
+
+  const girarCon = (destino: boolean) => () => {
+    moverFoco.current = true;
+    setFlipped(destino);
+  };
+
+  /* `overflow-y-auto` en la cara no es decoracion: el alto es fijo y la cara
+     recorta. Con el texto por defecto sobra lugar, asi que no aparece ninguna
+     barra; aparece solo si alguien aplica espaciado de texto (WCAG 1.4.12) o
+     agranda la letra, y entonces el contenido se alcanza en vez de perderse.
+     Lo primero que se recortaba era el boton de girar, que es justo lo que no
+     puede faltar. */
+  const face = 'surface-card flex h-full w-full flex-col overflow-y-auto p-6';
+
+  return (
+    <FlipCard
+      axis="y"
+      width="100%"
+      height="var(--principle-card-h)"
+      radius="var(--card-glass-radius, 1.25rem)"
+      className="principle-card"
+      /* La sombra de apoyo va en VIOLETA de marca, no en el negro neutro que
+         trae el componente. No es gusto: las dos capas EXTERNAS de la receta
+         de `.surface-card` —el resplandor violeta y la sombra de contacto—
+         las recorta `.flip-card__face { overflow: hidden }`, que hace falta
+         para que el radio sobreviva en 3D. Sin esto la fila de principios
+         perdia el halo violeta que la fila de scrapers de abajo si tiene y lo
+         cambiaba por gris: el material rimaba, el contorno no. */
+      shadowColor="var(--color-brand-violet)"
+      shadowOpacity={0.35}
+      rootAsButton={false}
+      flipped={flipped}
+      onFlipChange={setFlipped}
+      tiltMax={12}
+      hoverScale={1.03}
+      stiffness={170}
+      damping={20}
+      glareOpacity={0.22}
+      front={
+        <div className={face}>
+          <GlassGlyph name={glyph} />
+          <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">
+            {principle.title}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{principle.hook}</p>
+          <FlipButton
+            ref={frontBtn}
+            label={flipHint}
+            expanded={flipped}
+            controls={bodyId}
+            onToggle={girarCon(true)}
+          />
+        </div>
+      }
+      back={
+        /* El titulo NO se repite en el dorso: dos h2 con el mismo texto por
+           card ensucian el esquema de encabezados. Quien llego hasta aca lo
+           hizo desde la cara de adelante, que lo tiene. */
+        <div className={face}>
+          {/* Centrado vertical, y no arriba como el frente: medido, el cuerpo
+              ocupa 47-69px de los 192px utiles, asi que pegado arriba dejaba
+              hasta 113px de nada debajo. Quien giro la card pago un gesto y
+              recibia una card medio vacia. */}
+          <div className="flex flex-1 items-center">
+            <p id={bodyId} className="text-sm leading-relaxed text-[var(--text)]">
+              {principle.body}
+            </p>
+          </div>
+          <FlipButton
+            ref={backBtn}
+            label={flipHint}
+            expanded={flipped}
+            controls={bodyId}
+            onToggle={girarCon(false)}
+          />
+        </div>
+      }
+    />
   );
 }
 
@@ -78,42 +228,19 @@ export function PrincipleCards({
   flipHint: string;
 }): React.ReactElement {
   return (
-    <div className="grid gap-8 md:grid-cols-3">
+    /* `gap-4` y no `gap-8`: es el mismo gap que la grilla de scrapers
+       destacados de abajo (page.tsx), y las dos viven en el mismo
+       `max-w-7xl`. Con gap-8 las columnas median 389px contra 400px y
+       las dos filas de cards quedaban desalineadas 11px en una pagina
+       donde se leen como una sola cuadricula. De paso ensancha la
+       columna en la banda `md`, que es el peor caso de alto. */
+    <div className="grid gap-4 md:grid-cols-3">
       {principles.map((p, i) => (
-        <FlipCard
+        <PrincipleCard
           key={p.title}
-          axis="y"
-          width="100%"
-          height="var(--principle-card-h)"
-          radius="var(--card-glass-radius, 1.25rem)"
-          className="principle-card"
-          /* El nombre accesible lleva el titulo Y que la card gira: sin lo
-             segundo, un `role="button"` que anuncia solo un titulo no dice
-             que hacer con el. La cara actual la lleva `aria-pressed`. */
-          ariaLabel={`${p.title} — ${flipHint}`}
-          tiltMax={12}
-          hoverScale={1.03}
-          stiffness={170}
-          damping={20}
-          glareOpacity={0.22}
-          front={
-            <div className="surface-card flex h-full w-full flex-col p-6">
-              <GlassGlyph name={GLYPHS[i] ?? 'shield'} />
-              <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">{p.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.hook}</p>
-              <Hint label={flipHint} />
-            </div>
-          }
-          back={
-            /* El titulo NO se repite en el dorso: dos h2 con el mismo texto
-               por card ensucian el esquema de encabezados de la pagina. Para
-               quien usa lector de pantalla el contexto lo da el `aria-label`
-               de la card, que no cambia al girar. */
-            <div className="surface-card flex h-full w-full flex-col p-6">
-              <p className="text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
-              <Hint label={flipHint} />
-            </div>
-          }
+          principle={p}
+          glyph={GLYPHS[i] ?? 'shield'}
+          flipHint={flipHint}
         />
       ))}
     </div>

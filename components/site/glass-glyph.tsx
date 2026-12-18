@@ -9,10 +9,22 @@ import { cn } from '@/lib/utils';
 
    `IconTile` es `.brand-tile`, o sea vidrio con RELLENO VIOLETA de marca. Eso
    lo vuelve un azulejo de color con un glifo encima. Aca el cuerpo es vidrio
-   transparente: `.glass-clear` pone el desenfoque de fondo y `.glass-edge` el
-   bisel, el espesor y la dispersion rosa/azul del canto. El glifo flota
-   adentro, y cuando la card se inclina se atrasa respecto del cuerpo: ese
-   desfase es lo que lo hace leer como un objeto y no como una calcomania.
+   transparente: `.glass-edge` pone el bisel, el espesor y la dispersion
+   rosa/azul del canto, y el relleno translucido lo pone la clase propia. El
+   glifo flota adentro, y cuando la card se inclina se atrasa respecto del
+   cuerpo: ese desfase es lo que lo hace leer como un objeto y no como una
+   calcomania.
+
+   SIN `.glass-clear`, que es lo primero que uno pondria. Esa clase trae
+   `backdrop-filter`, y aca no puede desenfocar nada: el prisma vive adentro
+   de la cara de la card, que YA tiene `backdrop-filter` y por eso es un
+   Backdrop Root. Un `backdrop-filter` anidado solo ve lo que se pinta dentro
+   de ese root, o sea el relleno plano de la propia card. Desenfocar un
+   relleno plano devuelve el relleno plano: cero resultado visual, y tres
+   capas compuestas mas que se vuelven a rasterizar en cada frame mientras el
+   glifo se mueve, en la unica pagina que tiene que indexar y convertir.
+   De paso se va el `:hover` de `.glass-clear`, que encendia un elemento
+   decorativo justo donde el diseño pide que se ATRASE, no que se prenda.
 
    El parallax es CSS puro y NO toca el componente vendorizado: FlipCard ya
    publica la posicion del cursor como `--fc-gx` / `--fc-gy` en su rotor para
@@ -60,7 +72,7 @@ export function GlassGlyph({
 }): React.ReactElement {
   return (
     <span aria-hidden className={cn('glass-glyph', className)}>
-      <span className="glass-glyph__body glass-edge glass-clear" />
+      <span className="glass-glyph__body glass-edge" />
       <svg
         className="glass-glyph__mark"
         viewBox="0 0 24 24"

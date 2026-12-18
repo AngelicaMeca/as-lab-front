@@ -927,10 +927,17 @@
     pointer-events: none;
   }
 
-  /* `prefers-reduced-motion`: el componente deja de aplicar el rotor y
-     marca la raiz con `data-fade`. Las dos caras pierden la rotacion y se
-     cruzan por opacidad. No desaparece el giro: desaparece el movimiento,
-     que es lo que la persona pidio que no pase. */
+  /* `prefers-reduced-motion`: el componente deja de aplicar el rotor y marca
+     la raiz con `data-fade`. Las dos caras pierden la rotacion y la de atras
+     pasa a mostrarse por opacidad. No desaparece el giro: desaparece el
+     movimiento, que es lo que la persona pidio que no pase.
+
+     EL CAMBIO ES INSTANTANEO, no un cross-fade, aunque el diseño pedia un
+     cross-fade. No hay `transition` aca, y aunque la hubiera el reset global
+     de este archivo la aplastaria a 0,01ms para toda la pagina. Se deja asi
+     a proposito: abrirle una excepcion a una regla de accesibilidad que vale
+     para todo el sitio, para ganar un fundido decorativo, es el negocio al
+     reves. Un corte seco es la lectura mas segura de "sin movimiento". */
   .flip-card[data-fade] .flip-card__face {
     transform: none;
     opacity: 0;
@@ -966,9 +973,26 @@
      reflow que no ocurre.
 
      15rem = 240px deja ~38px de aire. Si alguien alarga el copy, hay que
-     volver a medir: el margen es ese y no mas. */
+     volver a medir: el margen es ese y no mas.
+
+     LA BANDA `md` ES EL PEOR CASO y es la que faltaba medir: entre 768px y
+     1023px ya hay tres columnas pero el viewport todavia es chico, asi que
+     la columna es la mas angosta de toda la pagina y el texto es el que mas
+     envuelve. Medido ahi: el contenido llegaba a 240px exactos, con 0px de
+     aire. 18rem le devuelve margen.
+
+     Y la cara lleva `overflow-y: auto` (ver principle-cards.tsx): si aun asi
+     no entra —espaciado de texto de WCAG 1.4.12, zoom, fuente de reserva
+     antes de que cargue Inter— el contenido se alcanza scrolleando en vez de
+     perderse. Lo que se recortaba primero era el boton de girar. */
   .principle-card {
     --principle-card-h: 15rem;
+  }
+
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .principle-card {
+      --principle-card-h: 18rem;
+    }
   }
 
   /* ── El icono de vidrio (components/site/glass-glyph.tsx) ──────────────
@@ -984,12 +1008,36 @@
     width: 3.5rem;
     height: 3.5rem;
     color: var(--color-brand-violet-ink);
+    /* NO SE ENCOGE. Es item de un `flex flex-col` y era la unica caja
+       encogible de la cara: medido, en la banda `md` (768px) el contenido no
+       entraba en el alto y el flex aplastaba el prisma de 56x56 a 56x28,5.
+       El texto no se corta —la cara recorta— asi que lo unico que cedia era
+       el objeto de marca, en silencio. */
+    flex: none;
   }
 
+  /* El relleno va aca y NO por `.glass-clear`, que seria lo natural: esa
+     clase arrastra `backdrop-filter`, y dentro de la cara de la card —que ya
+     lo tiene, y por eso es Backdrop Root— un desenfoque anidado solo ve el
+     relleno plano de la card. Ver el comentario largo en glass-glyph.tsx.
+     Este es el mismo 10% de blanco de `.glass-clear`, sin el filtro ni su
+     `:hover`. */
   .glass-glyph__body {
     position: absolute;
     inset: 0;
     border-radius: var(--radius-tile);
+    background-color: color-mix(in oklab, white 10%, transparent);
+    /* EL APOYO. `.glass-edge` dice en su comentario que son CUATRO cosas las
+       que hacen el material —bisel, espesor, dispersion y apoyo— y que el
+       color del resplandor de abajo "lo define cada uso". Este uso no lo
+       definia: las dos capas caian en `transparent` y el prisma quedaba con
+       tres de las cuatro. Por eso se leia como un cuadrado gris.
+
+       45% y no el 62% de `.brand-tile`: la zona publica ya corta a la mitad
+       el resplandor de las cards (ver `.public-glass`) porque en la landing
+       hay varias fuentes de luz compitiendo. Esta es la via por la que el
+       violeta de marca vuelve al icono SIN volver al azulejo violeta. */
+    --glass-accent: color-mix(in oklab, var(--color-brand-violet) 45%, transparent);
   }
 
   /* El especular: una luz corta arriba a la izquierda, no un gradiente de

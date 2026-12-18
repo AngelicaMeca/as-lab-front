@@ -36,8 +36,13 @@ export interface FlipCardProps {
   shadowColor?: string;
   shadowOpacity?: number;
   disabled?: boolean;
-  /** Nombre accesible. La cara la lleva `aria-pressed`. */
+  /** Nombre accesible. La cara la lleva `aria-pressed`. Solo con `rootAsButton`. */
   ariaLabel?: string;
+  /* Cambio 5 del vendorizado: `false` saca `role="button"` y su semantica de
+     la raiz, porque un `role="button"` vuelve PRESENTACIONALES a sus hijos y
+     borra el texto de las caras del arbol de accesibilidad. Quien lo apague
+     tiene que poner un boton real adentro de las caras. */
+  rootAsButton?: boolean;
   className?: string;
 }
 
