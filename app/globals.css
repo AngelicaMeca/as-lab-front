@@ -954,18 +954,21 @@
     --card-glass-fill: 86%;
   }
 
-  /* El alto no es un numero fijo del componente: es un token, porque en una
-     sola columna entra el cuerpo en español completo —mas largo que el
-     ingles— y la cara recorta con `overflow: hidden`. Medido contra el
-     texto real a 320px, no estimado. */
-  .principle-card {
-    --principle-card-h: 24rem;
-  }
+  /* El alto es un token y no el numero fijo del componente, porque la cara
+     recorta con `overflow: hidden` y el cuerpo en español es mas largo que
+     el ingles.
 
-  @media (min-width: 640px) {
-    .principle-card {
-      --principle-card-h: 22rem;
-    }
+     MEDIDO, no estimado, con el texto real de los tres principios: la cara
+     mas alta mide 202px con la card a 389px de ancho (tres columnas) y 198px
+     con la card a 272px (una columna, viewport de 320px). Casi no reflowea,
+     porque el alto lo dominan el prisma, el titulo y el indicio, no el texto.
+     Por eso es UN valor y no una media query: la que habia aqui suponia un
+     reflow que no ocurre.
+
+     15rem = 240px deja ~38px de aire. Si alguien alarga el copy, hay que
+     volver a medir: el margen es ese y no mas. */
+  .principle-card {
+    --principle-card-h: 15rem;
   }
 
   /* ── El icono de vidrio (components/site/glass-glyph.tsx) ──────────────
@@ -1018,14 +1021,19 @@
      queda centrado y quieto, que es lo que corresponde.
 
      Las variables ya vienen suavizadas por un spring del componente, asi que
-     no lleva `transition` propia: agregarle una la haria arrastrarse. */
+     no lleva `transition` propia: agregarle una la haria arrastrarse.
+
+     El factor 0,45 sale de la geometria: el glifo mide 1,75rem dentro de un
+     prisma de 3,5rem, o sea 14px de margen por lado. Con el cursor en un
+     extremo el desplazamiento es 22,5% del ancho del glifo, ~6px: se nota y
+     no toca el canto. A 0,28 (el primer valor) medimos 2px y no se leia. */
   .glass-glyph__mark {
     position: relative;
     width: 1.75rem;
     height: 1.75rem;
     transform: translate3d(
-      calc((var(--fc-gx, 50%) - 50%) * var(--glass-glyph-parallax, 0.28)),
-      calc((var(--fc-gy, 50%) - 50%) * var(--glass-glyph-parallax, 0.28)),
+      calc((var(--fc-gx, 50%) - 50%) * var(--glass-glyph-parallax, 0.45)),
+      calc((var(--fc-gy, 50%) - 50%) * var(--glass-glyph-parallax, 0.45)),
       0
     );
   }

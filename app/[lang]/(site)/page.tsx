@@ -1,12 +1,14 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Gauge, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getScrapers } from '@/lib/api/server';
 import { isRunnable } from '@/lib/contract/scrapers';
-import { GradientText, IconTile, OrbField } from '@/components/brand/brand';
+import { GradientText } from '@/components/brand/brand';
 import { ScraperCard } from '@/components/catalog/scraper-card';
+import { LandingFibers } from '@/components/site/landing-fibers';
+import { PrincipleCards } from '@/components/site/principle-cards';
 
 /* ============================================================================
    LANDING — RF-WEB-01
@@ -22,8 +24,6 @@ import { ScraperCard } from '@/components/catalog/scraper-card';
    es el principio de "catalogo honesto" aplicado a nuestra propia vidriera.
    ========================================================================= */
 
-const principleIcons = [ShieldCheck, Zap, BookOpen] as const;
-
 export default async function LandingPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -35,24 +35,50 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
   // la v1 no hay verificacion, asi que se cuenta lo unico que es cierto: los
   // que estan publicados y se pueden correr.
   const verifiedKnown = scrapers.some((s) => s.health_source === 'verified');
-  const featured = (verifiedKnown ? scrapers.filter((s) => s.health === 'healthy') : scrapers.filter(isRunnable)).slice(0, 3);
+
+  // UN scraper por sitio. Sin esto la vidriera mostraba agoda.com tres veces:
+  // agoda tiene tres scrapers y el catalogo viene agrupado, asi que los tres
+  // primeros ejecutables eran del mismo dominio. Una vidriera que repite la
+  // misma empresa no respalda el "47 scrapers en 20 sitios" de al lado.
+  const pool = verifiedKnown
+    ? scrapers.filter((s) => s.health === 'healthy')
+    : scrapers.filter(isRunnable);
+  const sitiosVistos = new Set<string>();
+  const featured = pool
+    .filter((s) => {
+      const sitio = s.domain.replace(/^www\./, '').toLowerCase();
+      if (sitiosVistos.has(sitio)) return false;
+      sitiosVistos.add(sitio);
+      return true;
+    })
+    .slice(0, 3);
   const count = verifiedKnown
     ? scrapers.filter((s) => s.health === 'healthy').length
     : scrapers.filter(isRunnable).length;
 
   return (
-    <>
+    /* `public-glass` declara la calibracion del vidrio de esta pagina (ver
+       app/globals.css); `public-field` es la luz que ese vidrio desenfoca.
+
+       Va ACA y no en el layout publico a proposito: el layout tambien envuelve
+       al `login`, que se queda opaco porque no tiene campo detras.
+
+       Posicionado `absolute` dentro de este envoltorio y NO `fixed`: asi el
+       campo mide todo el documento y scrollea con las cards. Con `fixed`, el
+       vidrio desenfoca un fondo que no se mueve con el, y el material se lee
+       como calcomania. */
+    <div className="public-glass relative">
+      <div className="public-field" aria-hidden />
+      <LandingFibers />
+
+      <div className="relative z-10">
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
       <section className="relative overflow-hidden">
-        <OrbField />
-
         <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-10 sm:pt-16">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
-            <Gauge className="h-3.5 w-3.5" aria-hidden />
-            {t.landing.eyebrow}
-          </p>
-
-          <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-[var(--text-strong)] sm:text-5xl lg:text-6xl">
+          {/* Sin la pastilla "AUTOSCRAPING LAB" que iba aca: el titular arranca
+              la pagina. `t.landing.eyebrow` sigue en el diccionario por si
+              vuelve. */}
+          <h1 className="max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-[var(--text-strong)] sm:text-5xl lg:text-6xl">
             {t.landing.title}{' '}
             <GradientText>{t.landing.titleAccent}</GradientText>
           </h1>
@@ -83,22 +109,13 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
         </div>
       </section>
 
-      {/* ── Principios (doc §1.2) ────────────────────────────────────────── */}
+      {/* ── Principios (doc §1.2) ──────────────────────────────────────────
+          Las tres cards son CLIENTE (giran, se inclinan, arrastran), asi que
+          esta pagina les pasa los textos ya resueltos del diccionario y nada
+          mas. Pasarle `t` entero cruzaria la frontera con un objeto que no
+          hace falta del otro lado. */}
       <section className="mx-auto max-w-7xl px-6 py-16">
-        <div className="grid gap-8 md:grid-cols-3">
-          {t.landing.principles.map((p, i) => {
-            const Icon = principleIcons[i] ?? ShieldCheck;
-            return (
-              <div key={p.title}>
-                <IconTile>
-                  <Icon className="h-6 w-6" aria-hidden />
-                </IconTile>
-                <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">{p.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
-              </div>
-            );
-          })}
-        </div>
+        <PrincipleCards principles={t.landing.principles} flipHint={t.landing.flipHint} />
       </section>
 
       {/* ── Scrapers destacados ──────────────────────────────────────────── */}
@@ -106,18 +123,30 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold text-[var(--text-strong)] sm:text-3xl">
-              {lang === 'es' ? 'Listos para correr' : 'Ready to run'}
+              {t.landing.featuredTitle}
             </h2>
+            {/* Este texto afirmaba "Verificados en la ultima revision de
+                salud" SIEMPRE, con las tres cards de abajo mostrando el badge
+                "Sin verificar". El archivo ya calculaba `verifiedKnown` unas
+                lineas mas arriba justamente para no mentir en el conteo, y
+                aca lo afirmaba igual. Ahora cuelga del mismo dato. Ademas
+                estaba hardcodeado con ternarios, fuera del diccionario. */}
             <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              {lang === 'es'
-                ? 'Verificados en la ultima revision de salud.'
-                : 'Verified in the latest health check.'}
+              {verifiedKnown
+                ? t.landing.featuredSubtitleVerified
+                : t.landing.featuredSubtitleUnreported}
             </p>
           </div>
 
           <Link
             href={`/${lang}/app/scrapers`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-violet hover:underline"
+            /* `--color-brand-violet-ink` y no la utilidad `text-brand-violet`.
+               Esta sale del token crudo de marca, que a 14px mide 4,43:1
+               INCLUSO sobre fondo casi negro: no llega al 4,5 de WCAG 1.4.3
+               por su propia oscuridad, no por lo que tenga detras. El token
+               "ink" existe justamente para texto y en la zona publica es un
+               violeta claro. */
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-brand-violet-ink)] hover:underline"
           >
             {t.landing.ctaCatalog}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -130,6 +159,7 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
           ))}
         </div>
       </section>
-    </>
+      </div>
+    </div>
   );
 }
