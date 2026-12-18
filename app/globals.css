@@ -83,6 +83,35 @@
     var(--color-brand-pink),
     var(--color-brand-amber)
   );
+
+  /* El gradiente del pie de autoscraping.com, medido del sitio en vivo:
+     `linear-gradient(to bottom right, rgb(17,24,39), rgb(49,46,129),
+     rgb(88,28,135))`. Son los unicos tres hex de este archivo que NO salen
+     de la paleta de AS Lab: son los del sitio oficial, y el punto es que el
+     pie se vea igual alla y aca. Si el sitio cambia su gradiente, esta linea
+     queda desincronizada en silencio y hay que volver a medirla. */
+  --gradient-site-footer: linear-gradient(
+    to bottom right,
+    #111827,
+    #312e81,
+    #581c87
+  );
+
+  /* Azulejos de los desplegables del navbar. Las dos familias salen del
+     repo de referencia (violet->indigo y pink->rose); aca se expresan con
+     los tokens de marca, que son casi los mismos tonos y mantienen la
+     regla 1. */
+  --gradient-menu-cool: linear-gradient(
+    to bottom right,
+    var(--color-brand-violet),
+    var(--color-brand-indigo)
+  );
+  --gradient-menu-warm: linear-gradient(
+    to bottom right,
+    var(--color-brand-pink),
+    color-mix(in oklab, var(--color-brand-pink) 62%, black)
+  );
+
   --gradient-brand-violet: linear-gradient(
     to bottom right,
     var(--color-brand-violet),
@@ -106,6 +135,17 @@
     var(--color-brand-violet-deep),
     var(--color-brand-navy-soft) 55%,
     var(--color-brand-navy)
+  );
+
+  /* La misma rampa del riel, translucida, para el glassmorphism. Los
+     porcentajes NO son esteticos: son lo que deja el texto del riel por
+     encima de 4,5:1 contra el fondo Heatwave que ahora se ve por detras.
+     Si se bajan, hay que volver a medir el contraste de los rotulos. */
+  --gradient-brand-rail-glass: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--color-brand-violet-deep) 56%, transparent),
+    color-mix(in oklab, var(--color-brand-navy-soft) 48%, transparent) 55%,
+    color-mix(in oklab, var(--color-brand-navy) 54%, transparent)
   );
 }
 
@@ -156,6 +196,13 @@
 
   /* Zona publica: se pinta oscura a proposito, con los tokens de marca. */
   [data-zone='public'] {
+    /* Cuanto baja el contenido para dejarle lugar al navbar flotante.
+       Lo usan DOS cosas que tienen que moverse juntas: el `pt` del <main>
+       del layout publico y el `top` negativo de `.public-field`. Sin el
+       token, el campo de luz arrancaba 96px mas abajo que el navbar y
+       quedaba una banda oscura de borde duro detras de la pildora. */
+    --site-header-space: 6rem;
+
     --surface: var(--color-brand-navy);
     --surface-raised: color-mix(in oklab, var(--color-brand-navy) 82%, white);
     --surface-sunken: #05070f;
@@ -189,7 +236,44 @@
     --color-health-healthy-ink: var(--color-health-healthy);
     --color-health-degraded-ink: var(--color-health-degraded);
     --color-health-broken-ink: #e87272;
-    --color-health-unknown-ink: #9aa5b4;
+    /* Era #9aa5b4 y medido daba 3,44:1 sobre la superficie de una card:
+       abajo del 4,5 de WCAG 1.4.3, en la pastilla que dice "Sin verificar".
+       Justo el texto que NO puede ser ilegible, porque es el mecanismo de
+       honestidad del producto (health_source). Este valor es el que ya usa
+       la zona app, donde mide limpio: no es un color nuevo.
+
+       Mi sonda vieja no lo veia porque salteaba los elementos con fondo
+       propio, que es justo donde vive el texto chico. */
+    --color-health-unknown-ink: #cbd5e1;
+
+    /* El anillo de foco NO puede quedarse con el de `:root`, que es
+       `--color-brand-violet`. Sobre navy plano zafaba; sobre el campo de luz
+       de la landing el violeta de marca cae muy por debajo del 3:1 que pide
+       WCAG 1.4.11, porque el anillo y el fondo son el MISMO violeta. La zona
+       app ya tuvo que hacer este mismo override por el mismo motivo.
+       Esta linea va antes que cualquier cosa visible: sin ella, agregar luz
+       a la zona publica rompe el foco visible, que es navegacion por teclado,
+       no decoracion. */
+    --focus-ring: var(--color-brand-violet-ink);
+
+    /* El gradiente de los botones de marca arranca en `--color-brand-violet`
+       (#9d62fa), y texto BLANCO sobre ese extremo da 3,81:1 —medido en el
+       CTA del hero y en los tres "Probar" de la vidriera—, abajo del 4,5 de
+       WCAG 1.4.3. Arrancarlo en `--color-brand-violet-deep` lo lleva a
+       4,55:1.
+
+       No es un criterio nuevo: la zona app ya tomo esta misma decision, con
+       `--app-violet: var(--color-brand-violet-deep)`. Aca se la replica.
+
+       OJO, esto NO cierra el problema entero: `.brand-tile` y `.brand-fill`
+       se usan tambien en pantallas de la zona app que no heredan este
+       override y siguen en 3,81:1. Arreglarlo de raiz es cambiar el
+       gradiente global, que es una decision de marca y no de esta tarea. */
+    --gradient-brand-violet: linear-gradient(
+      to bottom right,
+      var(--color-brand-violet-deep),
+      color-mix(in oklab, var(--color-brand-violet-deep) 78%, black)
+    );
   }
 
   /* ========================================================================
@@ -302,6 +386,40 @@
      prefers-reduced-motion (hoy no lo hace)". Quien declaro que el
      movimiento le molesta ve el mismo fondo, quieto. */
   [data-zone='app'] {
+    /* ── Rampa del fondo Heatwave, del borde frio al nucleo caliente ───────
+       Es la barra firma (violeta -> rosa) leida como calor. Apunta a tokens
+       que ya existen: no hay un solo color nuevo.
+
+       NO AGREGAR `color-mix()` aca. El canvas 2D que resuelve estos colores
+       lee el valor computado, y un `color-mix(...)` vuelve como string sin
+       resolver; `fillStyle` lo descarta y la parada queda en negro.
+
+       EL AMBAR QUEDA AFUERA A PROPOSITO, por dos razones:
+         - Es el punto mas luminoso de la paleta. Con el nucleo ambar, el
+           texto `--text-muted` sobre el punto mas brillante da 4,01:1 y
+           falla WCAG 1.4.3; con el nucleo rosa da 5,30:1.
+         - En la zona app el ambar es ESTADO (`--color-health-degraded`, el
+           aviso de modo provisorio). Un bloom ambar de fondo permanente le
+           come el significado al badge "degradado" (RNF-USA-02). */
+    /* ── Material de las cards ────────────────────────────────────────
+       La receta del vidrio vive en UN solo lugar (ver `.surface-card`).
+       Lo que cambia por zona son estos tokens, no el bloque de sombras:
+       dos copias del `box-shadow` divergen en el primer ajuste y terminas
+       con dos vidrios distintos que nadie recuerda sincronizar. */
+    --card-glass-fill: 52%;
+    --card-glass-blur: 20px;
+    --card-glass-sat: 165%;
+    --card-glass-border: color-mix(in oklab, white 30%, transparent);
+    --card-edge-top: color-mix(in oklab, white 38%, transparent);
+    --card-edge-violet: color-mix(in oklab, var(--color-brand-violet) 45%, transparent);
+    --card-bloom-pink: color-mix(in oklab, var(--color-brand-pink) 60%, transparent);
+    --card-glow: color-mix(in oklab, var(--color-brand-violet) 45%, transparent);
+
+    --app-heatwave-0: var(--color-brand-navy-soft);
+    --app-heatwave-1: var(--color-brand-violet-deep);
+    --app-heatwave-2: var(--color-brand-violet);
+    --app-heatwave-3: var(--color-brand-pink);
+
     /* Sobre navy los puntos van CLAROS. Con los violetas sobre fondo blanco
        de antes no se veria ninguno. */
     --star-1: rgba(255, 255, 255, 0.45);
@@ -321,7 +439,15 @@
     --color-health-healthy-ink: #4ade80;
     --color-health-degraded-ink: #fbbf24;
     --color-health-broken-ink: #f87171;
-    --color-health-unknown-ink: #9aa5b4;
+    /* Era #9aa5b4 y medido daba 3,44:1 sobre la superficie de una card:
+       abajo del 4,5 de WCAG 1.4.3, en la pastilla que dice "Sin verificar".
+       Justo el texto que NO puede ser ilegible, porque es el mecanismo de
+       honestidad del producto (health_source). Este valor es el que ya usa
+       la zona app, donde mide limpio: no es un color nuevo.
+
+       Mi sonda vieja no lo veia porque salteaba los elementos con fondo
+       propio, que es justo donde vive el texto chico. */
+    --color-health-unknown-ink: #cbd5e1;
     --surface: #0e1017;
     --surface-raised: #161922;
     --surface-sunken: #090b11;
@@ -381,9 +507,72 @@
     background-image: var(--gradient-brand-violet);
   }
 
+  /* ── VIDRIO GRUESO ────────────────────────────────────────────────────
+     El material de la referencia (Clear Glass). Cuatro cosas lo hacen, y
+     ninguna sola alcanza:
+
+       1. bisel      luz entrando por el filo de arriba (dos capas: una
+                     linea dura y un derrame suave hacia adentro)
+       2. espesor    sombra interna abajo; sin esto el vidrio no tiene canto
+       3. dispersion un dejo rosa de un lado y azul del otro, que es lo que
+                     en la referencia se lee como arcoiris en el borde
+       4. apoyo      resplandor de color DEBAJO de la pieza, no alrededor
+
+     `--glass-accent` es el color de ese resplandor y lo define cada uso. */
+  .glass-edge,
+  .brand-tile,
+  .menu-tile-cool,
+  .menu-tile-warm {
+    border: 1px solid color-mix(in oklab, white 42%, transparent);
+    box-shadow:
+      inset 0 2px 1px -1px color-mix(in oklab, white 80%, transparent),
+      /* El derrame del bisel es CORTO, y no por gusto. Con `0 10px 16px
+         -12px` al 70% la luz llega a la banda de los glifos y deja el fondo
+         del texto en el violeta CRUDO de marca (luminancia 0,227): el
+         blanco encima mide 3,79:1, abajo del 4,5 de WCAG 1.4.3. No es el
+         bisel el que no da, es el gradiente de marca, que ya venia justo;
+         el bisel solo lo destapa. Acortado, el canto se sigue leyendo como
+         vidrio y el texto se apoya en la parte honda del gradiente.
+         Si algun dia se aclara `--gradient-brand-violet`, este derrame
+         puede volver a 70%. */
+      inset 0 5px 7px -6px color-mix(in oklab, white 38%, transparent),
+      inset 0 -4px 10px -6px color-mix(in oklab, black 55%, transparent),
+      inset 4px 0 12px -10px var(--color-brand-pink),
+      inset -4px 0 12px -10px var(--color-brand-indigo),
+      0 6px 16px -8px var(--glass-accent, transparent),
+      0 14px 34px -16px var(--glass-accent, transparent),
+      0 2px 6px color-mix(in oklab, black 40%, transparent);
+  }
+
+  /* Vidrio TRANSPARENTE, sin relleno de marca: el "Secondary" de la
+     referencia. Lleva `backdrop-filter`, que es lo que lo hace vidrio de
+     verdad y no un borde claro. */
+  .glass-clear {
+    background-color: color-mix(in oklab, white 10%, transparent);
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+  }
+
+  .glass-clear:hover {
+    background-color: color-mix(in oklab, white 18%, transparent);
+  }
+
+  /* El azulejo de marca ahora es vidrio: mismo relleno violeta, mas bisel,
+     espesor y dispersion. El `box-shadow` plano que tenia lo absorben las
+     ultimas capas de `.glass-edge`. */
   .brand-tile {
     background-image: var(--gradient-brand-violet);
-    box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--color-brand-violet) 55%, transparent);
+    --glass-accent: color-mix(in oklab, var(--color-brand-violet) 62%, transparent);
+  }
+
+  .menu-tile-cool {
+    background-image: var(--gradient-menu-cool);
+    --glass-accent: color-mix(in oklab, var(--color-brand-violet) 55%, transparent);
+  }
+
+  .menu-tile-warm {
+    background-image: var(--gradient-menu-warm);
+    --glass-accent: color-mix(in oklab, var(--color-brand-pink) 55%, transparent);
   }
 
   /*
@@ -394,9 +583,64 @@
    * 1,0:1 — recorrer la navegacion con el teclado era recorrerla a ciegas
    * (WCAG 2.4.7 y 1.4.11, que le pide 3:1 al anillo).
    */
+  /* ── Riel de la zona app ──────────────────────────────────────────────
+     POR DEFECTO, OPACO. El vidrio se activa solo de `md` para arriba, y no
+     por gusto: abajo de `md` el riel es un CAJON que se superpone al
+     contenido, no al fondo decorativo. Con velo translucido se leen el
+     titulo y las tarjetas de la pagina a traves de la navegacion, encimados
+     con los items. El vidrio sirve cuando detras hay fondo; cuando detras
+     hay contenido, es ruido. */
   .brand-surface {
     background-image: var(--gradient-brand-rail);
+    border: 1px solid color-mix(in oklab, white 10%, transparent);
     --focus-ring: #ffffff;
+  }
+
+  /* ── El vidrio, solo en escritorio y solo si el motor lo soporta ───────
+     Material de la referencia del PO: esmerilado BLANCO, no tinte oscuro.
+     Cuatro capas, cada una con una funcion:
+
+       1. Velo blanco en diagonal (160deg): el "esmerilado". Mas claro arriba
+          a la izquierda, como si la luz entrara por ahi.
+       2. Un resto del violeta de marca: sin esto el riel pierde identidad y
+          podria ser el de cualquier producto.
+       3. `backdrop-filter`: el desenfoque. `saturate` alto porque el vidrio
+          satura lo que pasa por detras; sin eso se lee como un velo gris.
+       4. Filo claro + brillo interior arriba + sombra: despegan el panel del
+          fondo. Un vidrio sin canto es una mancha.
+
+     POR QUE EL VELO ES BLANCO Y EL TEXTO IGUAL SE LEE: en la referencia el
+     texto blanco va sobre paneles CLAROS y no pasaria contraste. Aca el velo
+     es blanco pero detras hay navy casi negro, asi que el panel queda oscuro.
+     Medido con el cursor sumando calor al fondo: blanco pleno 4,90:1 contra
+     el 4,5 que pide WCAG 1.4.3. El margen es chico. Si se suben los
+     porcentajes de blanco, HAY QUE VOLVER A MEDIR.
+
+     El @supports no es un adorno: sin desenfoque, un panel translucido no es
+     una version degradada, es un riel ilegible. */
+  @media (min-width: 48rem) {
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .brand-surface {
+        background-image:
+          linear-gradient(
+            160deg,
+            color-mix(in oklab, white 12%, transparent),
+            color-mix(in oklab, white 5%, transparent) 45%,
+            color-mix(in oklab, white 8%, transparent)
+          ),
+          linear-gradient(
+            to bottom,
+            color-mix(in oklab, var(--color-brand-violet-deep) 16%, transparent),
+            color-mix(in oklab, var(--color-brand-navy) 14%, transparent)
+          );
+        backdrop-filter: blur(28px) saturate(180%);
+        -webkit-backdrop-filter: blur(28px) saturate(180%);
+        border-color: color-mix(in oklab, white 20%, transparent);
+        box-shadow:
+          inset 0 1px 0 color-mix(in oklab, white 30%, transparent),
+          0 16px 44px color-mix(in oklab, black 42%, transparent);
+      }
+    }
   }
 
   /* Cabecera movil de la zona app. En Crawlos el gradiente va a la DERECHA,
@@ -429,6 +673,39 @@
   }
 
   /* Orbe borroso de profundidad. Decorativo: siempre aria-hidden. */
+  .site-footer {
+    background-image: var(--gradient-site-footer);
+  }
+
+  /* El gradiente del pie arrancaba de golpe en su borde superior, y contra
+     una pagina negra eso es una linea recta de lado a lado. Esta capa lo
+     hace EMERGER: negro arriba, transparente abajo, y el morado del pie va
+     apareciendo. Reemplaza al `border-t` que habia, que era justamente la
+     linea que sobraba.
+
+     Se extiende por ARRIBA del borde (`top` negativo) para que tambien se
+     apague el final de la pagina, con las cintas incluidas: si no, el corte
+     se mueve de lugar pero no desaparece.
+
+     El contenido del pie lleva `relative` para quedar encima: un
+     pseudoelemento absoluto se pinta sobre el contenido sin posicionar. */
+  .site-footer::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -8rem;
+    height: 20rem;
+    pointer-events: none;
+    background-image: linear-gradient(
+      to bottom,
+      transparent,
+      var(--public-base, #000000) 40%,
+      color-mix(in oklab, var(--public-base, #000000) 55%, transparent) 70%,
+      transparent
+    );
+  }
+
   .brand-orb {
     position: absolute;
     border-radius: 9999px;
@@ -441,6 +718,380 @@
     border: 1px solid var(--surface-border);
     border-radius: var(--radius-card);
   }
+
+  /* ── El vidrio de las cards: UNA sola receta ──────────────────────────
+     Material de la referencia del PO. Lo que lo define no es la
+     transparencia sino el CANTO: un bisel que atrapa luz arriba y un filo
+     de color abajo. Sin ese canto, una card translucida es un rectangulo
+     descolorido.
+
+     Las cinco sombras y su trabajo:
+       1. `inset 0 1px`  — bisel de arriba: la luz entra por arriba.
+       2. `inset 0 -1px` — filo de abajo, violeta. Va en 1px y al 45%: con
+          2px al 85% leia bien en las cards chicas de la grilla, pero en una
+          card ancha como la de `subscription` cruzaba la pantalla como
+          franja de resaltador.
+       3. derrame rosa hacia adentro desde el borde inferior.
+       4. resplandor violeta por debajo de la card.
+       5. sombra negra de contacto, la que despega la card del fondo.
+
+     POR QUE ESTO ES UN SOLO BLOQUE Y NO UNO POR ZONA: la app y la landing
+     usan el mismo vidrio con distinta calibracion. Duplicar el `box-shadow`
+     —cinco sombras con `color-mix` adentro— garantiza que al primer ajuste
+     las dos zonas diverjan y queden dos vidrios que nadie sincroniza. Lo
+     que cambia por zona son los TOKENS `--card-*`, declarados arriba.
+
+     SE APLICA SOLO DONDE HAY LUZ DETRAS, y eso es la regla, no el detalle:
+     `[data-zone='app']` tiene el Heatwave y `.public-glass` tiene el campo
+     estatico. El `login` de la zona publica NO lo lleva a proposito: un
+     `backdrop-filter` sin nada que desenfocar da una card apagada a cambio
+     de nada. Una card plana y honesta le gana a vidrio sin luz. */
+  [data-zone='app'] .surface-card,
+  .public-glass .surface-card {
+    border-radius: var(--card-glass-radius, 1.25rem);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    [data-zone='app'] .surface-card,
+    .public-glass .surface-card {
+      background-color: color-mix(
+        in oklab,
+        var(--surface-raised) var(--card-glass-fill),
+        transparent
+      );
+      backdrop-filter: blur(var(--card-glass-blur)) saturate(var(--card-glass-sat));
+      -webkit-backdrop-filter: blur(var(--card-glass-blur)) saturate(var(--card-glass-sat));
+      border-color: var(--card-glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--card-edge-top),
+        inset 0 -1px 0 var(--card-edge-violet),
+        inset 0 -14px 22px -16px var(--card-bloom-pink),
+        0 12px 30px -12px var(--card-glow),
+        0 4px 14px color-mix(in oklab, black 32%, transparent);
+    }
+  }
+
+  /* ── Zona publica: calibracion propia del mismo vidrio ────────────────
+     Mas relleno y menos desenfoque que en la app, y no por gusto: detras
+     hay un campo suave y QUIETO, no un shader en movimiento. Hay menos que
+     desenfocar, asi que la card necesita mas cuerpo propio para sostener su
+     texto; y un blur de 20px sobre un fondo inmovil se ve muerto.
+
+     El derrame rosa y el resplandor van a la mitad: en la landing hay tres
+     cards en fila, mas los orbes, mas el titular con degradado, mas el glow
+     de los `IconTile`. Cuatro fuentes de luz compitiendo. La app tolera una
+     sola gramatica de glow porque el resto de la pantalla esta callado. */
+  .public-glass {
+    --card-glass-fill: 72%;
+    --card-glass-blur: 14px;
+    --card-glass-sat: 130%;
+    --card-glass-border: color-mix(in oklab, white 22%, transparent);
+    --card-edge-top: color-mix(in oklab, white 32%, transparent);
+    --card-edge-violet: color-mix(in oklab, var(--color-brand-violet) 45%, transparent);
+    --card-bloom-pink: color-mix(in oklab, var(--color-brand-pink) 30%, transparent);
+    --card-glow: color-mix(in oklab, var(--color-brand-violet) 22%, transparent);
+
+    /* La rampa del campo es la MISMA que `--app-heatwave-0..3`: navy-soft,
+       violet-deep, violet, pink. Que las dos zonas se vean iluminadas por la
+       misma luz es el hilo de marca; que esten implementadas igual, no hace
+       falta. */
+    /* Base NEGRA. Los cuatro halos de color del campo quedan apagados a
+       proposito: el violeta difuso era lo que tenia la pagina de color
+       morado, y sobre negro las cintas de GhostFibers se recortan mucho mas.
+       Los radiales siguen declarados en `.public-field` para que volver a
+       encenderlos sea cambiar estos cuatro valores y nada mas.
+
+       Lo que se pierde: el vidrio de las cards desenfocaba ese halo. Ahora
+       transmite las cintas, que es luz real pero no esta en todas partes.
+       Medido despues del cambio: sin fallas de contraste. */
+    --public-base: #000000;
+    --public-glow-core: transparent;
+    --public-glow-warm: transparent;
+    --public-glow-deep: transparent;
+    --public-glow-soft: transparent;
+  }
+
+  /* ── FlipCard: la estructura 3D del componente vendorizado ────────────
+     Las clases de components/vendor/flip-card viven aca y no en su propio
+     .css, igual que ghost-fibers y heatwave: globals.css es la unica hoja
+     de estilos del proyecto.
+
+     Del CSS original se porta SOLO la estructura 3D. Tres cosas quedaron
+     afuera a proposito:
+
+       1. `.flip-card__face::after`, un bisel de `light-dark()` con un
+          blanco translucido adentro. `.surface-card` ya trae el suyo, y
+          esta acortado justamente porque dos capas de luz sobre la banda
+          del texto rompian WCAG 1.4.3 contra el gradiente de marca. Sumar
+          un segundo bisel reabre ese problema por nada.
+       2. El `background` y el `color` de `.flip-card__face`. El relleno lo
+          pone `.surface-card`, que es LA receta de vidrio del repo. Dos
+          recetas divergen al primer ajuste.
+       3. El `:focus-visible` propio, que salia de `--fc-ink` (ahora
+          `inherit`, o sea impredecible). El anillo global ya es
+          `2px solid var(--focus-ring)` y en la zona publica oscura
+          `--focus-ring` es la tinta violeta clara, que se ve sobre el
+          vidrio. Una regla menos que mantener.
+
+     El radio de la cara es `var(--fc-radius)` y NO `inherit`: hereda del
+     rotor, que no tiene radio, y la cara saldria con esquinas vivas. */
+  .flip-card {
+    position: relative;
+    display: inline-block;
+    width: var(--fc-w);
+    max-width: 100%;
+    height: var(--fc-h);
+    border-radius: var(--fc-radius);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    /* El eje manda sobre el scroll. Con `axis='y'` se arrastra en
+       HORIZONTAL, asi que el dedo en vertical tiene que seguir siendo
+       scroll de la pagina. Sacar esta linea deja tres cards que se comen
+       el scroll en mobile, que es justo donde no hay hover que compense. */
+    touch-action: pan-y;
+  }
+
+  .flip-card[data-axis='x'] {
+    touch-action: pan-x;
+  }
+
+  .flip-card[data-draggable] {
+    cursor: grab;
+  }
+
+  .flip-card[data-dragging] {
+    cursor: grabbing;
+  }
+
+  .flip-card[data-disabled] {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  /* La sombra de apoyo se angosta sola cuando la card se pone de canto: el
+     componente le anima `scaleX` con el coseno del giro. */
+  .flip-card__shadow {
+    position: absolute;
+    inset: 12% 9% -5%;
+    border-radius: var(--fc-radius);
+    background-color: color-mix(
+      in oklab,
+      var(--fc-shadow) calc(var(--fc-shadow-o) * 100%),
+      transparent
+    );
+    filter: blur(22px);
+    pointer-events: none;
+  }
+
+  .flip-card__rotor {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  .flip-card__face {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: var(--fc-radius);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .flip-card__face--back {
+    transform: rotateY(180deg);
+  }
+
+  .flip-card[data-axis='x'] .flip-card__face--back {
+    transform: rotateX(180deg);
+  }
+
+  /* El brillo que sigue al cursor. `--fc-gx`/`--fc-gy` las publica el
+     componente en el rotor; `--fc-sheen` es su opacidad animada. */
+  .flip-card__glare {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      circle farthest-side at var(--fc-gx, 50%) var(--fc-gy, 50%),
+      rgba(255, 255, 255, var(--fc-glare)) 0%,
+      rgba(255, 255, 255, calc(var(--fc-glare) * 0.76)) 12%,
+      rgba(255, 255, 255, calc(var(--fc-glare) * 0.5)) 26%,
+      rgba(255, 255, 255, calc(var(--fc-glare) * 0.28)) 42%,
+      rgba(255, 255, 255, calc(var(--fc-glare) * 0.12)) 60%,
+      rgba(255, 255, 255, calc(var(--fc-glare) * 0.04)) 78%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    opacity: var(--fc-sheen, 0);
+    pointer-events: none;
+  }
+
+  /* `prefers-reduced-motion`: el componente deja de aplicar el rotor y
+     marca la raiz con `data-fade`. Las dos caras pierden la rotacion y se
+     cruzan por opacidad. No desaparece el giro: desaparece el movimiento,
+     que es lo que la persona pidio que no pase. */
+  .flip-card[data-fade] .flip-card__face {
+    transform: none;
+    opacity: 0;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+  }
+
+  .flip-card[data-fade='front'] .flip-card__face--front,
+  .flip-card[data-fade='back'] .flip-card__face--back {
+    opacity: 1;
+  }
+
+  /* ── Las cards de principios de la landing ────────────────────────────
+     Lo unico propio del uso. El material sale de `.surface-card`, que las
+     caras llevan como clase; aca solo se mueve el TOKEN que esa receta
+     lee, nunca el `box-shadow`.
+
+     El dorso lleva el cuerpo largo del principio: un punto mas de relleno
+     para que el texto se apoye en vidrio y no en las cintas de fondo. */
+  .principle-card .flip-card__face--back {
+    --card-glass-fill: 86%;
+  }
+
+  /* El alto no es un numero fijo del componente: es un token, porque en una
+     sola columna entra el cuerpo en español completo —mas largo que el
+     ingles— y la cara recorta con `overflow: hidden`. Medido contra el
+     texto real a 320px, no estimado. */
+  .principle-card {
+    --principle-card-h: 24rem;
+  }
+
+  @media (min-width: 640px) {
+    .principle-card {
+      --principle-card-h: 22rem;
+    }
+  }
+
+  /* ── El campo de luz de la zona publica ───────────────────────────────
+     Reemplaza al Heatwave, que NO va en la landing. Motivos, por peso:
+
+       1. `.app-backdrop` es `absolute; inset: 0` dentro de un shell
+          `h-screen overflow-hidden` con scroll interno: el canvas mide el
+          viewport y nunca scrollea. La landing es scroll de documento y
+          mide varias pantallas. Habria que pasarlo a `fixed`, y ahi el
+          vidrio de las cards desenfoca un fondo que no se mueve con ellas:
+          el material se lee como calcomania.
+       2. Contexto WebGL2 y compilacion de shaders en la unica pagina que
+          tiene que indexar y convertir, pagado en cada visita anonima
+          incluido cada rebote. El shell lo paga una vez por sesion de
+          alguien que se queda horas. No es el mismo trato.
+       3. La calibracion del shader (`opacity 0.38`, `fade 0.2`) se midio
+          contra la geometria del shell. En la landing el tercio superior lo
+          ocupa el h1, que ademas es el elemento LCP.
+
+     EL GRANO NO ES ADORNO: un degradado oscuro de varias pantallas hace
+     banding visible en paneles baratos, y se ve en escalones. Es el mismo
+     problema que el shader resuelve con `grain={0.1}`.
+
+     Sin animacion a proposito: movimiento perseguido en la primera pantalla
+     de alguien que todavia no decidio nada. */
+  /* ── Fondo GhostFibers de la landing ──────────────────────────────────
+     Las dos clases del componente vendorizado (components/vendor/ghost-fibers)
+     viven aca y no en su propio .css: en este proyecto globals.css es la unica
+     hoja de estilos. */
+  .ghost-fibers-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .ghost-fibers-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* `fixed` y no `absolute`: ver el comentario largo en
+     components/site/landing-fibers.tsx. `pointer-events: none` para que el
+     lienzo no se coma los clics en las zonas vacias de la pagina; la
+     interaccion con el mouse NO se pierde, porque el componente escucha en
+     `window`, no en su propio nodo. */
+  .public-fibers {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* VELO. Las cintas pasan por debajo del texto y lo dejan ilegible: medido,
+     la landing daba 8 fallas de WCAG 1.4.3 con los valores de fabrica y 5
+     despues de atenuar el efecto. Atenuar mas lo apaga; este velo baja el
+     piso de TODA la pagina de una sola vez, incluido el texto que alguien
+     agregue manana, sin tocar cinco componentes sueltos.
+
+     Navy y no negro: el negro desatura el violeta y deja las cintas grises.
+
+     Calibrado con medir-animado.js, no a ojo: a 26% y a 20% aparece una
+     falla; 32% es el velo MAS FINO que todavia pasa, o sea lo mas visible
+     que el fondo puede ser sin volver ilegible algo. Si se toca, hay que
+     volver a medir. */
+  .public-fibers::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: color-mix(in oklab, var(--color-brand-navy) var(--public-veil, 32%), transparent);
+  }
+
+  .public-field {
+    position: absolute;
+    inset: 0;
+    /* Se estira hacia ARRIBA hasta el borde del viewport para pasar por
+       detras del navbar. Sigue siendo `absolute`, o sea que scrollea con
+       las cards: eso es lo que el vidrio desenfoca. */
+    top: calc(-1 * var(--site-header-space, 6rem));
+    overflow: hidden;
+    pointer-events: none;
+    background-color: var(--public-base, #000000);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
+      radial-gradient(125% 55% at 50% 100%, var(--public-glow-core), transparent 72%),
+      radial-gradient(85% 40% at 14% 78%, var(--public-glow-warm), transparent 74%),
+      radial-gradient(110% 60% at 78% 12%, var(--public-glow-deep), transparent 70%),
+      radial-gradient(130% 70% at 40% 40%, var(--public-glow-soft), transparent 75%);
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  }
+}
+
+/* ── Fondo de la zona app: Heatwave ────────────────────────────────────────
+   Reemplaza al campo de estrellas de Crawlos. `pointer-events: none` se
+   conserva del fondo anterior y es lo que impide que el canvas se coma un
+   click: Heatwave escucha el mouse en `window`, no en su contenedor, asi
+   que sigue reaccionando al cursor sin robarle eventos a la UI.
+
+   `inset: 0` y no `-100px`: aquel sobredimensionado tapaba el salto del
+   loop de las estrellas. Un shader no tiene salto. */
+.app-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Del componente vendorizado (components/ui/heatwave.tsx). Viven aca y no en
+   un .css aparte porque todo el CSS del proyecto vive en este archivo. */
+.heatwave-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.heatwave-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* ── Capas del fondo de estrellas de la zona app ───────────────────────────
