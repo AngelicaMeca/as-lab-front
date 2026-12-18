@@ -544,147 +544,32 @@
       0 2px 6px color-mix(in oklab, black 40%, transparent);
   }
 
-  /* ── Botones 3D ──────────────────────────────────────────────────────
-     Los botones tienen volumen de verdad: luz arriba, sombra adentro
-     abajo, una pared que los levanta de la pagina, y se HUNDEN cuando
-     los apretas. Tres decisiones, y ninguna es de gusto:
+  /* ── Botones planos ──────────────────────────────────────────────────
+     Los botones son una pastilla de color y nada mas: sin borde, sin
+     bisel, sin sombra, sin relieve. El color y la forma alcanzan para
+     decir que se pueden tocar.
 
-     1. NINGUN color ajeno. La receta de arriba le mete a cada pieza de
-        vidrio un rosa a la izquierda y un indigo a la derecha: es la
-        dispersion del canto, y en una card grande se lee como vidrio.
-        En un boton de 36px de alto no hay canto que leer, queda un
-        borde de otro color pegado al violeta. Aca se apaga, junto con
-        el anillo blanco de 1px. La unica luz es la de arriba y la
-        pared es el MISMO violeta en sombra, no un color nuevo: eso es
-        lo que hace que se lea como relieve y no como contorno.
+     Por que hace falta una regla y no simplemente no escribir nada: la
+     receta de `.glass-edge` de mas arriba, que estos botones comparten
+     con las cards y los tiles, les pone un anillo blanco de 1px y cinco
+     capas de sombra, entre ellas un rosa a la izquierda y un indigo a la
+     derecha. Eso es la dispersion del canto de una pieza de vidrio: en
+     una card grande se lee como vidrio, en un boton de 36px de alto es
+     un borde de otro color pegado al violeta. Aca se apaga todo.
 
-     2. `border-color: transparent` en vez de `border: 0`. El borde
-        sigue ocupando su pixel, asi que el boton mide exactamente lo
-        mismo que antes y el navbar no se corre dos pixeles.
+     Solo `a` y `button`. `.brand-tile` tambien viste los IconTile de los
+     principios, que son `div` decorativos y SI quieren su vidrio: el
+     selector por etiqueta los deja afuera sin tocar ningun componente.
 
-     3. Solo `a` y `button`. `.brand-tile` tambien viste los IconTile de
-        los principios, que son `div` decorativos: un div no se aprieta,
-        y ponerle relieve de boton a algo que no se puede tocar es
-        prometer una accion que no existe. El selector por etiqueta los
-        deja afuera sin tener que tocar un solo componente.
-
-     El hundido usa `top`, no `transform`: la variante `brand` de la
-     primitiva ya trae `active:scale-[0.98]` de Tailwind, y si las dos
-     reglas pelean por el mismo `transform` gana la utilidad y el
-     hundido no pasa nunca. Con `top` conviven: la escala aprieta, el
-     `top` hunde. */
-  a.brand-tile,
-  button.brand-tile,
-  a.glass-edge,
-  button.glass-edge {
-    position: relative;
-    top: 0;
-    transition:
-      top 120ms ease,
-      box-shadow 120ms ease,
-      filter 200ms ease,
-      background-color 200ms ease;
-  }
-
-  /* La pared es el violeta de marca en sombra. El boton de vidrio no
-     tiene color propio, asi que la suya es negro: lo que levanta a una
-     pieza transparente es la sombra que proyecta, no su propio tono. */
-  a.brand-tile,
-  button.brand-tile {
-    --btn-wall: color-mix(in oklab, var(--color-brand-violet-deep) 55%, black);
-    --btn-top-light: color-mix(in oklab, white 48%, transparent);
-  }
-
-  a.glass-edge,
-  button.glass-edge {
-    --btn-wall: color-mix(in oklab, black 62%, transparent);
-    --btn-top-light: color-mix(in oklab, white 34%, transparent);
-  }
-
-  /* Se apaga el anillo blanco de 1px. `border-color` y no `border: 0`: el
-     pixel sigue ocupando su lugar, asi que el boton mide exactamente lo
-     que medía y el navbar no se corre dos pixeles.
-
-     Probe acotarlo con `:not([class*='border-'])` para respetar al boton
-     que eligiera su propio borde. Resulto al reves de lo que parecia:
-     el unico que lo intenta es "Gestionar" en Suscripcion, con un
-     `border-2 border-[var(--app-violet-ink)]`, y MEDIDO contra el
-     globals.css commiteado ese borde ya no se aplicaba: `.glass-edge`
-     vive en el `@layer utilities` del final del archivo y le gana por
-     orden de fuente a las utilidades que genera Tailwind desde el
-     `@import` de arriba. O sea que la guarda no conservaba el violeta
-     que su autor eligio sino el blanco que nadie eligio. Queda parejo. */
+     `border-color` y no `border: 0`: el pixel sigue ocupando su lugar,
+     asi que el boton mide exactamente lo que medía y el navbar no se
+     corre dos pixeles. */
   a.brand-tile,
   button.brand-tile,
   a.glass-edge,
   button.glass-edge {
     border-color: transparent;
-  }
-
-  a.brand-tile,
-  button.brand-tile,
-  a.glass-edge,
-  button.glass-edge {
-    box-shadow:
-      /* la tapa: una linea de luz arriba y un domo corto abajo de ella */
-      inset 0 1px 0 var(--btn-top-light),
-      inset 0 6px 9px -8px var(--btn-top-light),
-      /* el fondo del boton se va apagando: eso es lo que lo curva */
-      inset 0 -8px 11px -8px color-mix(in oklab, black 55%, transparent),
-      /* la pared */
-      0 3px 0 var(--btn-wall),
-      /* el apoyo en la pagina */
-      0 7px 11px -5px color-mix(in oklab, black 55%, transparent);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    a.brand-tile:hover,
-    button.brand-tile:hover,
-    a.glass-edge:hover,
-    button.glass-edge:hover {
-      top: -1px;
-      box-shadow:
-        inset 0 1px 0 var(--btn-top-light),
-        inset 0 6px 9px -8px var(--btn-top-light),
-        inset 0 -8px 11px -8px color-mix(in oklab, black 55%, transparent),
-        0 4px 0 var(--btn-wall),
-        0 10px 15px -6px color-mix(in oklab, black 58%, transparent);
-    }
-  }
-
-  /* Apretado: la pared desaparece y el boton baja a ocupar su lugar.
-     El recorrido es exactamente el alto de la pared, 3px, asi que la
-     tapa termina donde estaba la base: por eso se siente como un
-     boton y no como algo que se desliza. */
-  a.brand-tile:active,
-  button.brand-tile:active,
-  a.glass-edge:active,
-  button.glass-edge:active {
-    top: 3px;
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklab, white 18%, transparent),
-      inset 0 7px 12px -7px color-mix(in oklab, black 60%, transparent),
-      0 0 0 var(--btn-wall),
-      0 1px 3px -1px color-mix(in oklab, black 55%, transparent);
-  }
-
-  /* Un boton apagado no se puede apretar, asi que tampoco tiene relieve:
-     el volumen es la promesa de que algo va a pasar al tocarlo. */
-  a.brand-tile:disabled,
-  button.brand-tile:disabled,
-  a.glass-edge:disabled,
-  button.glass-edge:disabled {
-    top: 0;
-    box-shadow: inset 0 1px 0 color-mix(in oklab, white 14%, transparent);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    a.brand-tile,
-    button.brand-tile,
-    a.glass-edge,
-    button.glass-edge {
-      transition: none;
-    }
+    box-shadow: none;
   }
 
   /* Vidrio TRANSPARENTE, sin relleno de marca: el "Secondary" de la
