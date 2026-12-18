@@ -968,6 +968,68 @@
     }
   }
 
+  /* ── El icono de vidrio (components/site/glass-glyph.tsx) ──────────────
+     Prisma transparente, SIN relleno violeta: eso era `.brand-tile`, que es
+     justamente la iconografia que el PO saco. El material lo ponen las dos
+     clases que ya existen —`.glass-clear` el desenfoque, `.glass-edge` el
+     bisel, el espesor y la dispersion del canto— y aca va solo lo propio:
+     tamaño, radio y el reflejo especular que lo despega del plano. */
+  .glass-glyph {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    color: var(--color-brand-violet-ink);
+  }
+
+  .glass-glyph__body {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-tile);
+  }
+
+  /* El especular: una luz corta arriba a la izquierda, no un gradiente de
+     lado a lado. Es lo que da la sensacion de que la pieza tiene volumen y
+     no es un cuadrado translucido. Corto a proposito: largo, lava el glifo
+     y le baja el contraste al unico elemento que tiene que leerse. */
+  .glass-glyph__body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: radial-gradient(
+      circle farthest-side at 28% 18%,
+      color-mix(in oklab, white 38%, transparent) 0%,
+      color-mix(in oklab, white 14%, transparent) 38%,
+      transparent 70%
+    );
+    pointer-events: none;
+  }
+
+  /* EL PARALLAX. `--fc-gx`/`--fc-gy` las publica FlipCard en su rotor (0% a
+     100%, con la posicion del cursor) para su propio brillo; el glifo las
+     reusa para desplazarse DENTRO del prisma, que no se mueve. El desfase
+     entre los dos es todo el efecto.
+
+     El fallback `50%` no es decorativo: con `prefers-reduced-motion` el
+     componente no aplica el rotor y las variables NO EXISTEN. Sin fallback
+     el `calc` quedaria invalido y el glifo saltaria a una esquina; con el,
+     queda centrado y quieto, que es lo que corresponde.
+
+     Las variables ya vienen suavizadas por un spring del componente, asi que
+     no lleva `transition` propia: agregarle una la haria arrastrarse. */
+  .glass-glyph__mark {
+    position: relative;
+    width: 1.75rem;
+    height: 1.75rem;
+    transform: translate3d(
+      calc((var(--fc-gx, 50%) - 50%) * var(--glass-glyph-parallax, 0.28)),
+      calc((var(--fc-gy, 50%) - 50%) * var(--glass-glyph-parallax, 0.28)),
+      0
+    );
+  }
+
   /* ── El campo de luz de la zona publica ───────────────────────────────
      Reemplaza al Heatwave, que NO va en la landing. Motivos, por peso:
 
