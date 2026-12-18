@@ -42,21 +42,17 @@ export const es = {
        para dos usos: el texto visible abajo a la derecha y el nombre
        accesible de la card. Que el lector de pantalla y el ojo reciban la
        misma palabra es el punto. */
-    flipHint: 'Girar',
     principles: [
       {
         title: 'Catálogo honesto',
-        hook: 'Si se rompe, te lo decimos',
         body: 'Solo publicamos scrapers con salud verificada. Si uno se rompe, se pausa solo y nunca te cobramos un resultado vacío.',
       },
       {
         title: 'Corridas a demanda',
-        hook: 'Nada precalculado, todo tuyo',
         body: 'No vendemos datasets precalculados. Cada resultado nace de una corrida que pediste vos, con los límites que vos pusiste.',
       },
       {
         title: 'API y agentes primero',
-        hook: 'Todo lo que ves, por API y MCP',
         body: 'Todo lo que hacés acá se puede hacer por API documentada y desde un agente de IA por MCP.',
       },
     ],

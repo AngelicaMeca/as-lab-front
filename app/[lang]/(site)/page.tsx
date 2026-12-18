@@ -1,14 +1,14 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, BookOpen, ShieldCheck, Zap } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getScrapers } from '@/lib/api/server';
 import { isRunnable } from '@/lib/contract/scrapers';
-import { GradientText } from '@/components/brand/brand';
+import { GradientText, IconTile } from '@/components/brand/brand';
 import { ScraperCard } from '@/components/catalog/scraper-card';
 import { LandingFibers } from '@/components/site/landing-fibers';
-import { PrincipleCards } from '@/components/site/principle-cards';
+import { TiltCard } from '@/components/ui/tilt-card';
 
 /* ============================================================================
    LANDING — RF-WEB-01
@@ -23,6 +23,8 @@ import { PrincipleCards } from '@/components/site/principle-cards';
    Si algun dia los tres primeros estan rotos, la landing lo va a mostrar: eso
    es el principio de "catalogo honesto" aplicado a nuestra propia vidriera.
    ========================================================================= */
+
+const principleIcons = [ShieldCheck, Zap, BookOpen] as const;
 
 export default async function LandingPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
@@ -109,13 +111,22 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
         </div>
       </section>
 
-      {/* ── Principios (doc §1.2) ──────────────────────────────────────────
-          Las tres cards son CLIENTE (giran, se inclinan, arrastran), asi que
-          esta pagina les pasa los textos ya resueltos del diccionario y nada
-          mas. Pasarle `t` entero cruzaria la frontera con un objeto que no
-          hace falta del otro lado. */}
+      {/* ── Principios (doc §1.2) ────────────────────────────────────────── */}
       <section className="mx-auto max-w-7xl px-6 py-16">
-        <PrincipleCards principles={t.landing.principles} flipHint={t.landing.flipHint} />
+        <div className="grid gap-8 md:grid-cols-3">
+          {t.landing.principles.map((p, i) => {
+            const Icon = principleIcons[i] ?? ShieldCheck;
+            return (
+              <div key={p.title}>
+                <IconTile>
+                  <Icon className="h-6 w-6" aria-hidden />
+                </IconTile>
+                <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">{p.title}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       {/* ── Scrapers destacados ──────────────────────────────────────────── */}
@@ -154,8 +165,13 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
         </div>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* `TiltCard` es CLIENTE y `ScraperCard` servidor: la card entra
+              como children, o sea ya renderizada. El envoltorio solo la
+              inclina; no toca ni su contenido ni sus datos. */}
           {featured.map((s) => (
-            <ScraperCard key={s.slug} scraper={s} t={t} lang={lang as Locale} />
+            <TiltCard key={s.slug}>
+              <ScraperCard scraper={s} t={t} lang={lang as Locale} />
+            </TiltCard>
           ))}
         </div>
       </section>

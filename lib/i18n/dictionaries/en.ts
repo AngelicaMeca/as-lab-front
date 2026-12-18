@@ -33,21 +33,17 @@ export const en: Dictionary = {
     featuredSubtitleVerified: 'Verified in the latest health check.',
     featuredSubtitleUnreported: 'Published and runnable. The API does not report health yet, so we cannot tell you which ones are verified.',
     ctaDocs: 'Read the API',
-    flipHint: 'Flip',
     principles: [
       {
         title: 'An honest catalog',
-        hook: 'If it breaks, we say so',
         body: 'We only publish scrapers with verified health. If one breaks, it pauses itself, and we never charge you for an empty result.',
       },
       {
         title: 'Runs on demand',
-        hook: 'Nothing precomputed, all yours',
         body: 'We do not sell precomputed datasets. Every result comes from a run you asked for, within the limits you set.',
       },
       {
         title: 'API and agents first',
-        hook: 'Everything here, over API and MCP',
         body: 'Everything you do here can be done through a documented API and from an AI agent over MCP.',
       },
     ],

@@ -811,279 +811,70 @@
     --public-glow-soft: transparent;
   }
 
-  /* ── FlipCard: la estructura 3D del componente vendorizado ────────────
-     Las clases de components/vendor/flip-card viven aca y no en su propio
-     .css, igual que ghost-fibers y heatwave: globals.css es la unica hoja
-     de estilos del proyecto.
+  /* ── TiltCard: la inclinacion 3D de las cards ─────────────────────────
+     El componente vive en components/ui/tilt-card.tsx y publica tres
+     variables desde JS: `--tc-gx` y `--tc-gy` (donde esta el puntero dentro
+     de la card, en %) y `--tc-sheen` (0 fuera, 1 encima). El transform lo
+     escribe el componente; aca va lo que no cambia por frame.
 
-     Del CSS original se porta SOLO la estructura 3D. Tres cosas quedaron
-     afuera a proposito:
-
-       1. `.flip-card__face::after`, un bisel de `light-dark()` con un
-          blanco translucido adentro. `.surface-card` ya trae el suyo, y
-          esta acortado justamente porque dos capas de luz sobre la banda
-          del texto rompian WCAG 1.4.3 contra el gradiente de marca. Sumar
-          un segundo bisel reabre ese problema por nada.
-       2. El `background` y el `color` de `.flip-card__face`. El relleno lo
-          pone `.surface-card`, que es LA receta de vidrio del repo. Dos
-          recetas divergen al primer ajuste.
-       3. El `:focus-visible` propio, que salia de `--fc-ink` (ahora
-          `inherit`, o sea impredecible). El anillo global ya es
-          `2px solid var(--focus-ring)` y en la zona publica oscura
-          `--focus-ring` es la tinta violeta clara, que se ve sobre el
-          vidrio. Una regla menos que mantener.
-
-     El radio de la cara es `var(--fc-radius)` y NO `inherit`: hereda del
-     rotor, que no tiene radio, y la cara saldria con esquinas vivas. */
-  .flip-card {
+     NO lleva `overflow: hidden` ni `will-change`. El primero recortaria las
+     dos sombras externas de `.surface-card`, que son el resplandor violeta y
+     la sombra de contacto: el radio del brillo ya lo da `border-radius`, asi
+     que no hace falta. El segundo promueve la capa y en varios motores pasa a
+     ser Backdrop Root, y entonces el `backdrop-filter` del vidrio de adentro
+     deja de ver la pagina y se queda mirando un relleno plano. */
+  .tilt-card {
     position: relative;
-    display: inline-block;
-    width: var(--fc-w);
-    max-width: 100%;
-    height: var(--fc-h);
-    border-radius: var(--fc-radius);
-    cursor: pointer;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-tap-highlight-color: transparent;
-    /* El eje manda sobre el scroll. Con `axis='y'` se arrastra en
-       HORIZONTAL, asi que el dedo en vertical tiene que seguir siendo
-       scroll de la pagina. Sacar esta linea deja tres cards que se comen
-       el scroll en mobile, que es justo donde no hay hover que compense. */
-    touch-action: pan-y;
-  }
+    /* `grid` y no `block`: el envoltorio es el item de la grilla de afuera,
+       asi que se estira al alto de su fila, pero la card de adentro se
+       quedaba en su alto natural y las tres terminaban desparejas (medido:
+       275/253, 275/275, 275/253). Un item de grilla se estira solo, asi que
+       con esto la card vuelve a llenar la fila como cuando era ella misma
+       el item de la grilla.
 
-  .flip-card[data-axis='x'] {
-    touch-action: pan-x;
-  }
-
-  .flip-card[data-draggable] {
-    cursor: grab;
-  }
-
-  .flip-card[data-dragging] {
-    cursor: grabbing;
-  }
-
-  .flip-card[data-disabled] {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  /* La sombra de apoyo se angosta sola cuando la card se pone de canto: el
-     componente le anima `scaleX` con el coseno del giro. */
-  .flip-card__shadow {
-    position: absolute;
-    inset: 12% 9% -5%;
-    border-radius: var(--fc-radius);
-    background-color: color-mix(
-      in oklab,
-      var(--fc-shadow) calc(var(--fc-shadow-o) * 100%),
-      transparent
-    );
-    filter: blur(22px);
-    pointer-events: none;
-  }
-
-  .flip-card__rotor {
-    position: absolute;
-    inset: 0;
+       `minmax(0, 1fr)` NO es decoracion, es la mitad que importa: una grilla
+       sin plantilla crea una pista implicita `auto`, y una pista `auto`
+       crece hasta el max-content de su contenido. La card tiene un titulo
+       largo y badges con `whitespace-nowrap`, asi que la pista se iba a 496
+       px dentro de un envoltorio de 400 y la card desbordaba por debajo de
+       su vecina, con el `truncate` del titulo anulado. El `0` de minimo deja
+       que la pista baje al ancho real. Es lo mismo que hace `grid-cols-3` de
+       Tailwind, y por eso antes no pasaba: la card era item de ESA grilla. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: 100%;
     transform-style: preserve-3d;
   }
 
-  .flip-card__face {
+  /* La card que se levanta tiene que quedar ARRIBA de sus vecinas. Al
+     agrandarse se mete en el gap, y sin esto la vecina que viene despues en
+     el DOM se le pinta encima: se ve el borde de una cruzando a la otra.
+     `:hover` y no una clase desde JS: el estado ya lo sabe el navegador y no
+     cuesta un render. */
+  .tilt-card:hover {
+    z-index: 1;
+  }
+
+  /* El reflejo: una luz que sigue al puntero. Mismo gradiente que usaba el
+     FlipCard vendorizado, para que el material se lea igual. `rgba()` y no
+     hex: la regla 1 del proyecto prohibe hex de seis digitos fuera de este
+     archivo, y aca hace falta alfa variable. */
+  .tilt-card__glare {
     position: absolute;
     inset: 0;
-    overflow: hidden;
-    border-radius: var(--fc-radius);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-  }
-
-  .flip-card__face--back {
-    transform: rotateY(180deg);
-  }
-
-  .flip-card[data-axis='x'] .flip-card__face--back {
-    transform: rotateX(180deg);
-  }
-
-  /* El brillo que sigue al cursor. `--fc-gx`/`--fc-gy` las publica el
-     componente en el rotor; `--fc-sheen` es su opacidad animada. */
-  .flip-card__glare {
-    position: absolute;
-    inset: 0;
+    border-radius: var(--card-glass-radius, 1.25rem);
     background-image: radial-gradient(
-      circle farthest-side at var(--fc-gx, 50%) var(--fc-gy, 50%),
-      rgba(255, 255, 255, var(--fc-glare)) 0%,
-      rgba(255, 255, 255, calc(var(--fc-glare) * 0.76)) 12%,
-      rgba(255, 255, 255, calc(var(--fc-glare) * 0.5)) 26%,
-      rgba(255, 255, 255, calc(var(--fc-glare) * 0.28)) 42%,
-      rgba(255, 255, 255, calc(var(--fc-glare) * 0.12)) 60%,
-      rgba(255, 255, 255, calc(var(--fc-glare) * 0.04)) 78%,
+      circle farthest-side at var(--tc-gx, 50%) var(--tc-gy, 50%),
+      rgba(255, 255, 255, var(--tc-glare)) 0%,
+      rgba(255, 255, 255, calc(var(--tc-glare) * 0.76)) 12%,
+      rgba(255, 255, 255, calc(var(--tc-glare) * 0.5)) 26%,
+      rgba(255, 255, 255, calc(var(--tc-glare) * 0.28)) 42%,
+      rgba(255, 255, 255, calc(var(--tc-glare) * 0.12)) 60%,
+      rgba(255, 255, 255, calc(var(--tc-glare) * 0.04)) 78%,
       rgba(255, 255, 255, 0) 100%
     );
-    opacity: var(--fc-sheen, 0);
+    opacity: var(--tc-sheen, 0);
     pointer-events: none;
-  }
-
-  /* `prefers-reduced-motion`: el componente deja de aplicar el rotor y marca
-     la raiz con `data-fade`. Las dos caras pierden la rotacion y la de atras
-     pasa a mostrarse por opacidad. No desaparece el giro: desaparece el
-     movimiento, que es lo que la persona pidio que no pase.
-
-     EL CAMBIO ES INSTANTANEO, no un cross-fade, aunque el diseño pedia un
-     cross-fade. No hay `transition` aca, y aunque la hubiera el reset global
-     de este archivo la aplastaria a 0,01ms para toda la pagina. Se deja asi
-     a proposito: abrirle una excepcion a una regla de accesibilidad que vale
-     para todo el sitio, para ganar un fundido decorativo, es el negocio al
-     reves. Un corte seco es la lectura mas segura de "sin movimiento". */
-  .flip-card[data-fade] .flip-card__face {
-    transform: none;
-    opacity: 0;
-    backface-visibility: visible;
-    -webkit-backface-visibility: visible;
-  }
-
-  .flip-card[data-fade='front'] .flip-card__face--front,
-  .flip-card[data-fade='back'] .flip-card__face--back {
-    opacity: 1;
-  }
-
-  /* ── Las cards de principios de la landing ────────────────────────────
-     Lo unico propio del uso. El material sale de `.surface-card`, que las
-     caras llevan como clase; aca solo se mueve el TOKEN que esa receta
-     lee, nunca el `box-shadow`.
-
-     El dorso lleva el cuerpo largo del principio: un punto mas de relleno
-     para que el texto se apoye en vidrio y no en las cintas de fondo. */
-  .principle-card .flip-card__face--back {
-    --card-glass-fill: 86%;
-  }
-
-  /* El alto es un token y no el numero fijo del componente, porque la cara
-     recorta con `overflow: hidden` y el cuerpo en español es mas largo que
-     el ingles.
-
-     MEDIDO, no estimado, con el texto real de los tres principios: la cara
-     mas alta mide 202px con la card a 389px de ancho (tres columnas) y 198px
-     con la card a 272px (una columna, viewport de 320px). Casi no reflowea,
-     porque el alto lo dominan el prisma, el titulo y el indicio, no el texto.
-     Por eso es UN valor y no una media query: la que habia aqui suponia un
-     reflow que no ocurre.
-
-     15rem = 240px deja ~38px de aire. Si alguien alarga el copy, hay que
-     volver a medir: el margen es ese y no mas.
-
-     LA BANDA `md` ES EL PEOR CASO y es la que faltaba medir: entre 768px y
-     1023px ya hay tres columnas pero el viewport todavia es chico, asi que
-     la columna es la mas angosta de toda la pagina y el texto es el que mas
-     envuelve. Medido ahi: el contenido llegaba a 240px exactos, con 0px de
-     aire. 18rem le devuelve margen.
-
-     Y la cara lleva `overflow-y: auto` (ver principle-cards.tsx): si aun asi
-     no entra —espaciado de texto de WCAG 1.4.12, zoom, fuente de reserva
-     antes de que cargue Inter— el contenido se alcanza scrolleando en vez de
-     perderse. Lo que se recortaba primero era el boton de girar. */
-  .principle-card {
-    --principle-card-h: 15rem;
-  }
-
-  @media (min-width: 768px) and (max-width: 1023px) {
-    .principle-card {
-      --principle-card-h: 18rem;
-    }
-  }
-
-  /* ── El icono de vidrio (components/site/glass-glyph.tsx) ──────────────
-     Prisma transparente, SIN relleno violeta: eso era `.brand-tile`, que es
-     justamente la iconografia que el PO saco. El material lo ponen las dos
-     clases que ya existen —`.glass-clear` el desenfoque, `.glass-edge` el
-     bisel, el espesor y la dispersion del canto— y aca va solo lo propio:
-     tamaño, radio y el reflejo especular que lo despega del plano. */
-  .glass-glyph {
-    position: relative;
-    display: inline-grid;
-    place-items: center;
-    width: 3.5rem;
-    height: 3.5rem;
-    color: var(--color-brand-violet-ink);
-    /* NO SE ENCOGE. Es item de un `flex flex-col` y era la unica caja
-       encogible de la cara: medido, en la banda `md` (768px) el contenido no
-       entraba en el alto y el flex aplastaba el prisma de 56x56 a 56x28,5.
-       El texto no se corta —la cara recorta— asi que lo unico que cedia era
-       el objeto de marca, en silencio. */
-    flex: none;
-  }
-
-  /* El relleno va aca y NO por `.glass-clear`, que seria lo natural: esa
-     clase arrastra `backdrop-filter`, y dentro de la cara de la card —que ya
-     lo tiene, y por eso es Backdrop Root— un desenfoque anidado solo ve el
-     relleno plano de la card. Ver el comentario largo en glass-glyph.tsx.
-     Este es el mismo 10% de blanco de `.glass-clear`, sin el filtro ni su
-     `:hover`. */
-  .glass-glyph__body {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-tile);
-    background-color: color-mix(in oklab, white 10%, transparent);
-    /* EL APOYO. `.glass-edge` dice en su comentario que son CUATRO cosas las
-       que hacen el material —bisel, espesor, dispersion y apoyo— y que el
-       color del resplandor de abajo "lo define cada uso". Este uso no lo
-       definia: las dos capas caian en `transparent` y el prisma quedaba con
-       tres de las cuatro. Por eso se leia como un cuadrado gris.
-
-       45% y no el 62% de `.brand-tile`: la zona publica ya corta a la mitad
-       el resplandor de las cards (ver `.public-glass`) porque en la landing
-       hay varias fuentes de luz compitiendo. Esta es la via por la que el
-       violeta de marca vuelve al icono SIN volver al azulejo violeta. */
-    --glass-accent: color-mix(in oklab, var(--color-brand-violet) 45%, transparent);
-  }
-
-  /* El especular: una luz corta arriba a la izquierda, no un gradiente de
-     lado a lado. Es lo que da la sensacion de que la pieza tiene volumen y
-     no es un cuadrado translucido. Corto a proposito: largo, lava el glifo
-     y le baja el contraste al unico elemento que tiene que leerse. */
-  .glass-glyph__body::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background-image: radial-gradient(
-      circle farthest-side at 28% 18%,
-      color-mix(in oklab, white 38%, transparent) 0%,
-      color-mix(in oklab, white 14%, transparent) 38%,
-      transparent 70%
-    );
-    pointer-events: none;
-  }
-
-  /* EL PARALLAX. `--fc-gx`/`--fc-gy` las publica FlipCard en su rotor (0% a
-     100%, con la posicion del cursor) para su propio brillo; el glifo las
-     reusa para desplazarse DENTRO del prisma, que no se mueve. El desfase
-     entre los dos es todo el efecto.
-
-     El fallback `50%` no es decorativo: con `prefers-reduced-motion` el
-     componente no aplica el rotor y las variables NO EXISTEN. Sin fallback
-     el `calc` quedaria invalido y el glifo saltaria a una esquina; con el,
-     queda centrado y quieto, que es lo que corresponde.
-
-     Las variables ya vienen suavizadas por un spring del componente, asi que
-     no lleva `transition` propia: agregarle una la haria arrastrarse.
-
-     El factor 0,45 sale de la geometria: el glifo mide 1,75rem dentro de un
-     prisma de 3,5rem, o sea 14px de margen por lado. Con el cursor en un
-     extremo el desplazamiento es 22,5% del ancho del glifo, ~6px: se nota y
-     no toca el canto. A 0,28 (el primer valor) medimos 2px y no se leia. */
-  .glass-glyph__mark {
-    position: relative;
-    width: 1.75rem;
-    height: 1.75rem;
-    transform: translate3d(
-      calc((var(--fc-gx, 50%) - 50%) * var(--glass-glyph-parallax, 0.45)),
-      calc((var(--fc-gy, 50%) - 50%) * var(--glass-glyph-parallax, 0.45)),
-      0
-    );
   }
 
   /* ── El campo de luz de la zona publica ───────────────────────────────
