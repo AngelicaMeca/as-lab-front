@@ -38,10 +38,17 @@ export const es = {
     featuredSubtitleVerified: 'Verificados en la última revisión de salud.',
     featuredSubtitleUnreported: 'Publicados y ejecutables. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados.',
     ctaDocs: 'Leer la API',
-    /* Rotulo del indicio de giro de las cards de principios. Una sola cadena
-       para dos usos: el texto visible abajo a la derecha y el nombre
-       accesible de la card. Que el lector de pantalla y el ojo reciban la
-       misma palabra es el punto. */
+    /* Rotulos de los controles del deck de principios. El componente
+       vendorizado los trae en ingles fijo; se los pasamos traducidos para
+       que un lector de pantalla en español no escuche "Previous slide". */
+    principlesDeck: {
+      group: 'Los principios de AS Lab',
+      slide: 'principio',
+      prev: 'Principio anterior',
+      next: 'Principio siguiente',
+      list: 'Principios',
+      goTo: 'Ir al principio',
+    },
     principles: [
       {
         title: 'Catálogo honesto',

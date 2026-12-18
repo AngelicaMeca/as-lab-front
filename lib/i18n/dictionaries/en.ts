@@ -33,6 +33,14 @@ export const en: Dictionary = {
     featuredSubtitleVerified: 'Verified in the latest health check.',
     featuredSubtitleUnreported: 'Published and runnable. The API does not report health yet, so we cannot tell you which ones are verified.',
     ctaDocs: 'Read the API',
+    principlesDeck: {
+      group: 'The AS Lab principles',
+      slide: 'principle',
+      prev: 'Previous principle',
+      next: 'Next principle',
+      list: 'Principles',
+      goTo: 'Go to principle',
+    },
     principles: [
       {
         title: 'An honest catalog',

@@ -839,6 +839,182 @@
     --public-glow-soft: transparent;
   }
 
+  /* ── DepthCarousel: los principios apilados en profundidad ───────────
+     Las clases de components/vendor/depth-carousel viven aca y no en su
+     propio .css, igual que el resto de lo vendorizado.
+
+     Lo que NO se porto del original, y por que:
+
+     · `background: #0b0d12` en la card. Era el gris de la demo, pensado
+       para que una foto apoye encima. Aca adentro va texto y la card
+       tiene que ser una pieza del sitio, no un rectangulo neutro: usa
+       los mismos tokens de vidrio que `.surface-card`.
+     · Los grises sueltos de las flechas y los puntos. Van a tokens, para
+       que sigan a la zona si algun dia la zona cambia.
+
+     El `overflow: hidden` de la card se queda: es lo que recorta el
+     contenido contra el radio cuando la card gira sobre su eje. */
+  .depth-carousel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: var(--dc-perspective, 1400px);
+    perspective-origin: 50% 50%;
+    touch-action: pan-y;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+
+  .depth-carousel:active {
+    cursor: grabbing;
+  }
+
+  .depth-carousel:focus-visible {
+    outline: var(--focus-ring, 2px solid color-mix(in oklab, white 55%, transparent));
+    outline-offset: 4px;
+    border-radius: 12px;
+  }
+
+  .depth-carousel__stage {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  .depth-carousel__card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform-origin: center center;
+    overflow: hidden;
+    background-color: color-mix(in oklab, var(--color-brand-navy) 82%, transparent);
+    border: 1px solid var(--card-glass-border, color-mix(in oklab, white 22%, transparent));
+    box-shadow:
+      inset 0 1px 0 var(--card-edge-top, color-mix(in oklab, white 32%, transparent)),
+      0 30px 60px -20px color-mix(in oklab, black 65%, transparent),
+      0 8px 20px -10px color-mix(in oklab, black 50%, transparent);
+    will-change: transform, opacity, filter;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+  }
+
+  .depth-carousel__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+
+  /* El contenedor del texto, que el original no tiene porque solo lleva
+     fotos. `justify-content: center` y no `flex-start`: las tres tarjetas
+     tienen parrafos de distinto largo y apoyarlas arriba dejaba un hueco
+     distinto en cada una, que al girar se nota. */
+  .depth-carousel__content {
+    display: flex;
+    height: 100%;
+    width: 100%;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 2rem 1.75rem;
+  }
+
+  .depth-carousel__tint {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+  }
+
+  .depth-carousel__arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3000;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border: 1px solid color-mix(in oklab, white 18%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-brand-navy) 62%, transparent);
+    backdrop-filter: blur(8px);
+    color: var(--text-strong);
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .depth-carousel__arrow:hover {
+    background: color-mix(in oklab, var(--color-brand-navy) 88%, transparent);
+    border-color: color-mix(in oklab, white 40%, transparent);
+  }
+
+  .depth-carousel__arrow:active {
+    transform: translateY(-50%) scale(0.94);
+  }
+
+  .depth-carousel__arrow--prev {
+    left: 16px;
+  }
+
+  .depth-carousel__arrow--next {
+    right: 16px;
+  }
+
+  .depth-carousel__dots {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3000;
+    display: flex;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-brand-navy) 45%, transparent);
+    backdrop-filter: blur(6px);
+  }
+
+  .depth-carousel__dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in oklab, white 32%, transparent);
+    cursor: pointer;
+    transition:
+      width 0.25s ease,
+      background 0.25s ease;
+  }
+
+  .depth-carousel__dot.is-active {
+    width: 20px;
+    background: var(--text-strong);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .depth-carousel__card {
+      will-change: auto;
+    }
+    .depth-carousel__arrow,
+    .depth-carousel__dot {
+      transition: none;
+    }
+  }
+
   /* ── FoldText: el titular que se despliega ────────────────────────────
      Las clases de components/vendor/fold-text viven aca y no en su propio
      .css, igual que ghost-fibers, heatwave y el FlipCard que estuvo antes:

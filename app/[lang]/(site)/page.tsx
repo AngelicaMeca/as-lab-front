@@ -10,6 +10,7 @@ import { ScraperCard } from '@/components/catalog/scraper-card';
 import { LandingFibers } from '@/components/site/landing-fibers';
 import { TiltCard } from '@/components/ui/tilt-card';
 import FoldText from '@/components/vendor/fold-text/fold-text';
+import DepthCarousel from '@/components/vendor/depth-carousel/depth-carousel';
 
 /* ============================================================================
    LANDING — RF-WEB-01
@@ -162,19 +163,57 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
 
       {/* ── Principios (doc §1.2) ────────────────────────────────────────── */}
       <section className="mx-auto max-w-7xl px-6 py-16">
-        <div className="grid gap-8 md:grid-cols-3">
-          {t.landing.principles.map((p, i) => {
-            const Icon = principleIcons[i] ?? ShieldCheck;
-            return (
-              <div key={p.title}>
-                <IconTile>
-                  <Icon className="h-6 w-6" aria-hidden />
-                </IconTile>
-                <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">{p.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
-              </div>
-            );
-          })}
+        {/* Los tres principios apilados en profundidad: uno al frente y los
+            otros dos atras, girados sobre su eje, oscurecidos y
+            desenfocados segun se alejan.
+
+            `DepthCarousel` es CLIENTE y esta pagina es servidor. El
+            contenido de cada card entra por `items[].content` ya
+            renderizado desde aca, asi que `IconTile` y los textos siguen
+            resolviendose en el servidor; el componente del cliente solo
+            los mueve. Por eso tampoco hace falta pasarle los iconos de
+            lucide, que no son serializables.
+
+            `visibleCards={3}` y no 4: hay tres principios. Con 4 el
+            componente deja lugar para una cuarta card que no existe.
+
+            `autoplay` con `loop`: sin el, dos de los tres principios se
+            quedan atras hasta que alguien toque algo, y en una landing
+            la mayoria no toca nada. El componente ya frena solo cuando
+            el puntero esta encima o algo adentro tiene el foco. */}
+        <div className="h-[460px]">
+          <DepthCarousel
+            items={t.landing.principles.map((p, i) => {
+              const Icon = principleIcons[i] ?? ShieldCheck;
+              return {
+                content: (
+                  <>
+                    <IconTile>
+                      <Icon className="h-6 w-6" aria-hidden />
+                    </IconTile>
+                    <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">
+                      {p.title}
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
+                  </>
+                ),
+              };
+            })}
+            cardWidth={320}
+            cardHeight={400}
+            radius={20}
+            depth={220}
+            spread={90}
+            tilt={22}
+            perspective={1400}
+            visibleCards={3}
+            falloff={0.2}
+            blur={6}
+            tint="var(--color-brand-navy)"
+            autoplay
+            loop
+            labels={t.landing.principlesDeck}
+          />
         </div>
       </section>
 
