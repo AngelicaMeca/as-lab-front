@@ -87,7 +87,13 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
               que sea UNA sola ola cruzando el titulo y no dos en paralelo.
 
               `fontSize` y `fontWeight` en 'inherit': manda el h1, que ya
-              tiene la escala responsive del sistema. */}
+              tiene la escala responsive del sistema.
+
+              `hoverRefold`: las letras cerca del cursor se pliegan un poco y
+              vuelven solas cuando pasa. Es lo unico de este componente que
+              sigue vivo despues de la entrada, asi que el titular reacciona
+              en vez de quedarse quieto. Se apaga solo con
+              `prefers-reduced-motion`. */}
           <h1 className="max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-[var(--text-strong)] sm:text-5xl lg:text-6xl">
             <FoldText
               text={t.landing.title}
@@ -100,6 +106,9 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
               ease="power3.out"
               perspective={900}
               creaseShading={0.45}
+              hoverRefold
+              refoldRadius={150}
+              refoldAngle={38}
               fontSize="inherit"
               fontWeight="inherit"
             />{' '}
@@ -116,6 +125,9 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
                 perspective={900}
                 creaseShading={0.45}
                 delay={0.38}
+                hoverRefold
+                refoldRadius={150}
+                refoldAngle={38}
                 fontSize="inherit"
                 fontWeight="inherit"
               />
