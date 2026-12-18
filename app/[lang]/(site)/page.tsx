@@ -9,6 +9,7 @@ import { GradientText, IconTile } from '@/components/brand/brand';
 import { ScraperCard } from '@/components/catalog/scraper-card';
 import { LandingFibers } from '@/components/site/landing-fibers';
 import { TiltCard } from '@/components/ui/tilt-card';
+import FoldText from '@/components/vendor/fold-text/fold-text';
 
 /* ============================================================================
    LANDING — RF-WEB-01
@@ -80,9 +81,45 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
           {/* Sin la pastilla "AUTOSCRAPING LAB" que iba aca: el titular arranca
               la pagina. `t.landing.eyebrow` sigue en el diccionario por si
               vuelve. */}
+          {/* El titular se despliega. `FoldText` recibe un STRING, no hijos,
+              asi que son dos instancias: la frase y su acento con degrade.
+              El `delay` de la segunda es el cambio 2 del vendorizado y hace
+              que sea UNA sola ola cruzando el titulo y no dos en paralelo.
+
+              `fontSize` y `fontWeight` en 'inherit': manda el h1, que ya
+              tiene la escala responsive del sistema. */}
           <h1 className="max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-[var(--text-strong)] sm:text-5xl lg:text-6xl">
-            {t.landing.title}{' '}
-            <GradientText>{t.landing.titleAccent}</GradientText>
+            <FoldText
+              text={t.landing.title}
+              splitBy="char"
+              hinge="top"
+              foldStyle="paper"
+              foldAngle={88}
+              duration={0.55}
+              stagger={0.022}
+              ease="power3.out"
+              perspective={900}
+              creaseShading={0.45}
+              fontSize="inherit"
+              fontWeight="inherit"
+            />{' '}
+            <GradientText>
+              <FoldText
+                text={t.landing.titleAccent}
+                splitBy="char"
+                hinge="top"
+                foldStyle="paper"
+                foldAngle={88}
+                duration={0.55}
+                stagger={0.022}
+                ease="power3.out"
+                perspective={900}
+                creaseShading={0.45}
+                delay={0.38}
+                fontSize="inherit"
+                fontWeight="inherit"
+              />
+            </GradientText>
           </h1>
 
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-[var(--text)] sm:text-lg">
