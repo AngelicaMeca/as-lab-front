@@ -10,6 +10,7 @@ import { ScraperCard } from '@/components/catalog/scraper-card';
 import { LandingFibers } from '@/components/site/landing-fibers';
 import { TiltCard } from '@/components/ui/tilt-card';
 import FoldText from '@/components/vendor/fold-text/fold-text';
+import DepthText from '@/components/vendor/depth-text/depth-text';
 
 /* ============================================================================
    LANDING — RF-WEB-01
@@ -182,8 +183,39 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
       <section className="mx-auto max-w-7xl px-6 pb-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
+            {/* Titulo extruido: una pila de copias del texto separadas en Z
+                que sigue al puntero. Tres decisiones que no son las del
+                ejemplo, y por que:
+
+                `layers={18}` y `depth={1.3}` contra los 34 y 2.4 del demo.
+                El demo esta pensado para una palabra de 7rem; aca el h2 mide
+                24-30px, y 34 capas a 2,4px dan una extrusion de 81px, casi
+                tres veces la altura de la letra: deja de ser relieve y pasa a
+                ser un bloque. 18 x 1,3 son 23px, mas o menos tres cuartos del
+                cuerpo. De paso son 19 copias del texto en el DOM en vez de 35.
+
+                `autoOrbit={false}`: con el orbit prendido el componente deja
+                un requestAnimationFrame corriendo para siempre. Apagado, el
+                bucle se detiene solo cuando nada se mueve y vuelve cuando
+                pasa el puntero. En esta pagina ya hay fibras, tres cards que
+                se inclinan y el titular del hero.
+
+                `depthColor`: el violeta de marca, que es lo que hace que el
+                relieve se lea como nuestro y no como una sombra gris. */}
             <h2 className="text-2xl font-bold text-[var(--text-strong)] sm:text-3xl">
-              {t.landing.featuredTitle}
+              <DepthText
+                text={t.landing.featuredTitle}
+                layers={18}
+                depth={1.3}
+                depthColor="var(--color-brand-violet)"
+                tilt={7}
+                smoothing={0.14}
+                perspective={700}
+                autoOrbit={false}
+                hoverPush={0.4}
+                fontSize="inherit"
+                fontWeight="inherit"
+              />
             </h2>
             {/* Este texto afirmaba "Verificados en la ultima revision de
                 salud" SIEMPRE, con las tres cards de abajo mostrando el badge
