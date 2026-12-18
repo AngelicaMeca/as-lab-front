@@ -10,6 +10,17 @@ export const es = {
     credits: 'créditos',
   },
   nav: {
+    solutions: 'Soluciones',
+    resources: 'Recursos',
+    featuredSolutions: 'Soluciones Destacadas',
+    dataFactoryDesc: 'Entrega automatizada de datos adaptada a las necesidades de tu negocio de manera regular.',
+    dataSquadDesc: 'Equipos expertos colaborando directamente contigo a lo largo del ciclo de vida del dato.',
+    blog: 'Blog',
+    blogDesc: 'Artículos y guías',
+    social: 'Social Media',
+    socialDesc: 'Nuestro trabajo real',
+    company: 'Empresa',
+    bookMeeting: 'Agendar Reunión',
     catalog: 'Catálogo',
     pricing: 'Precios',
     docs: 'Docs',
@@ -23,18 +34,29 @@ export const es = {
     subtitle:
       'Catálogo de scrapers con salud verificada. Cargás los inputs, ejecutás la corrida y descargás los resultados. Pagás solo por los registros que obtenés.',
     ctaCatalog: 'Ver el catálogo',
+    featuredTitle: 'Listos para correr',
+    featuredSubtitleVerified: 'Verificados en la última revisión de salud.',
+    featuredSubtitleUnreported: 'Publicados y ejecutables. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados.',
     ctaDocs: 'Leer la API',
+    /* Rotulo del indicio de giro de las cards de principios. Una sola cadena
+       para dos usos: el texto visible abajo a la derecha y el nombre
+       accesible de la card. Que el lector de pantalla y el ojo reciban la
+       misma palabra es el punto. */
+    flipHint: 'Girar',
     principles: [
       {
         title: 'Catálogo honesto',
+        hook: 'Si se rompe, te lo decimos',
         body: 'Solo publicamos scrapers con salud verificada. Si uno se rompe, se pausa solo y nunca te cobramos un resultado vacío.',
       },
       {
         title: 'Corridas a demanda',
+        hook: 'Nada precalculado, todo tuyo',
         body: 'No vendemos datasets precalculados. Cada resultado nace de una corrida que pediste vos, con los límites que vos pusiste.',
       },
       {
         title: 'API y agentes primero',
+        hook: 'Todo lo que ves, por API y MCP',
         body: 'Todo lo que hacés acá se puede hacer por API documentada y desde un agente de IA por MCP.',
       },
     ],
@@ -173,9 +195,6 @@ export const es = {
     logout: 'Salir',
   },
   provisional: {
-    v1Label: 'Catálogo real, salud sin verificar',
-    v1Body:
-      'Los scrapers y los precios salen de la API real de AS Lab. Esa API todavía no reporta salud de scrapers (solo activo o pausado) ni los pausados, así que no podemos decirte qué está verificado. Los precios están en créditos, la unidad del backend; cuánto vale un crédito en dólares es parte del modelo de negocio todavía abierto. Las corridas necesitan cuenta: el login ya funciona, lanzarlas todavía no (T-7.2).',
     label: 'Datos de demostración',
     body: 'La API v2 todavía no existe (EP-5). El catálogo y los precios que ves son fixtures con la salud real de la auditoría del 18/11/2026. Los precios son provisorios hasta que se cierre el modelo de negocio.',
   },
@@ -391,6 +410,19 @@ export const es = {
     notReported: 'La API no informó este dato',
     pagination: 'Paginación del historial',
     loadError: 'No se pudo leer el historial.',
+  },
+  siteFooter: {
+    tagline: 'Convertimos la web en tu ventaja competitiva.',
+    links: 'Links',
+    contact: 'Contacto',
+    home: 'Inicio',
+    dataFactory: 'Data Factory',
+    dataSquad: 'Data Squad',
+    about: 'Nosotros',
+    privacy: 'Política de Privacidad',
+    terms: 'Términos de Servicio',
+    disclaimer: 'Aviso Legal',
+    cookies: 'Política de Cookies',
   },
   footer: {
     product: 'Producto',

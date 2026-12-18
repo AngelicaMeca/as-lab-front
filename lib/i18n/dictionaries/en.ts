@@ -5,6 +5,17 @@ export const en: Dictionary = {
     credits: 'credits',
   },
   nav: {
+    solutions: 'Solutions',
+    resources: 'Resources',
+    featuredSolutions: 'Featured Solutions',
+    dataFactoryDesc: 'Automated data delivery tailored to your business needs on a recurring basis.',
+    dataSquadDesc: 'Expert teams collaborating directly with you throughout the full data lifecycle.',
+    blog: 'Blog',
+    blogDesc: 'Articles & guides',
+    social: 'Social Media',
+    socialDesc: 'Our work, unfiltered',
+    company: 'Company',
+    bookMeeting: 'Book a Meeting',
     catalog: 'Catalog',
     pricing: 'Pricing',
     docs: 'Docs',
@@ -18,18 +29,25 @@ export const en: Dictionary = {
     subtitle:
       'A catalog of scrapers with verified health. Load your inputs, run it, download the results. You pay only for the records you get.',
     ctaCatalog: 'Browse the catalog',
+    featuredTitle: 'Ready to run',
+    featuredSubtitleVerified: 'Verified in the latest health check.',
+    featuredSubtitleUnreported: 'Published and runnable. The API does not report health yet, so we cannot tell you which ones are verified.',
     ctaDocs: 'Read the API',
+    flipHint: 'Flip',
     principles: [
       {
         title: 'An honest catalog',
+        hook: 'If it breaks, we say so',
         body: 'We only publish scrapers with verified health. If one breaks, it pauses itself, and we never charge you for an empty result.',
       },
       {
         title: 'Runs on demand',
+        hook: 'Nothing precomputed, all yours',
         body: 'We do not sell precomputed datasets. Every result comes from a run you asked for, within the limits you set.',
       },
       {
         title: 'API and agents first',
+        hook: 'Everything here, over API and MCP',
         body: 'Everything you do here can be done through a documented API and from an AI agent over MCP.',
       },
     ],
@@ -160,9 +178,6 @@ export const en: Dictionary = {
     logout: 'Sign out',
   },
   provisional: {
-    v1Label: 'Real catalog, unverified health',
-    v1Body:
-      'Scrapers and prices come from the real AS Lab API. That API does not report scraper health yet (only active or paused) and does not list paused ones, so we cannot tell you what is verified. Prices are in credits, the backend unit; what a credit is worth in dollars is part of the business model still open. Runs need an account: login works now, launching them does not yet (T-7.2).',
     label: 'Demo data',
     body: 'The v2 API does not exist yet (EP-5). The catalog and prices you see are fixtures carrying the real health from the 18/11/2026 audit. Prices are provisional until the business model is settled.',
   },
@@ -370,6 +385,19 @@ export const en: Dictionary = {
     notReported: 'The API did not report this value',
     pagination: 'History pagination',
     loadError: 'The history could not be read.',
+  },
+  siteFooter: {
+    tagline: 'We turn the web into your competitive advantage.',
+    links: 'Links',
+    contact: 'Contact',
+    home: 'Home',
+    dataFactory: 'Data Factory',
+    dataSquad: 'Data Squad',
+    about: 'About us',
+    privacy: 'Privacy Policy',
+    terms: 'Terms of Service',
+    disclaimer: 'Legal Notice',
+    cookies: 'Cookie Policy',
   },
   footer: {
     product: 'Product',
