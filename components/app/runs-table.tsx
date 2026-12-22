@@ -71,7 +71,7 @@ export function RunsTable({
   return (
     <div className="space-y-4">
       {/* ── Tabla, desde md ────────────────────────────────────────────────── */}
-      <div className="hidden overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-raised)] shadow-sm md:block">
+      <div className="surface-card hidden overflow-hidden shadow-sm md:block">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             {/* SIN `sticky top-0`, que estaba y era un no-op: el <thead> vive

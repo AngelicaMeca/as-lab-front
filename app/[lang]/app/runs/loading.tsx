@@ -25,7 +25,7 @@ export default function RunsLoading() {
       </div>
 
       {/* Tabla */}
-      <div className="overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-raised)] shadow-sm">
+      <div className="surface-card overflow-hidden shadow-sm">
         <div className="border-b border-[var(--surface-border)] bg-[var(--surface-sunken)] px-6 py-3.5">
           <Bar className="h-3 w-full max-w-3xl" />
         </div>

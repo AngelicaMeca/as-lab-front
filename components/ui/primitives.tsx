@@ -22,7 +22,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
   // Accion principal. El gradiente de marca, igual que los CTA de la web.
   brand: 'brand-tile text-white hover:brightness-110 active:scale-[0.98]',
   solid: 'bg-[var(--text-strong)] text-[var(--surface)] hover:opacity-90',
-  outline: 'border border-[var(--surface-border)] text-[var(--text-strong)] hover:bg-[var(--surface-sunken)]',
+  // Vidrio transparente, el "Secondary" de la referencia Clear Glass.
+  outline: 'glass-clear glass-edge text-[var(--text-strong)]',
   ghost: 'text-[var(--text)] hover:bg-[var(--surface-sunken)]',
 };
 
@@ -72,7 +73,17 @@ export function Badge({
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-        'border border-[var(--surface-border)] text-[var(--text-muted)]',
+        /* `--text` y no `--text-muted`. Medido: en la zona publica
+           `--text-muted` es blanco al 58% de ALFA, no un gris opaco.
+           Compuesto sobre la superficie de una card deja estas pastillas de
+           12px en 4,03:1, abajo del 4,5 de WCAG 1.4.3. `--text`, que es el
+           mismo blanco al 86%, las lleva a ~6:1 y siguen leyendose como
+           secundarias, que es lo que un badge tiene que ser.
+
+           El alfa es justamente lo que lo hacia invisible al ojo y a una
+           medicion ingenua: un token que PARECE un color plano y en realidad
+           depende de lo que tenga debajo. */
+        'border border-[var(--surface-border)] text-[var(--text)]',
         className,
       )}
       {...props}

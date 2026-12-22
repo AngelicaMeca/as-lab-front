@@ -95,16 +95,24 @@ export default async function SiteLayout({
     navSession = expired ? { state: 'expired' } : { state: 'active', email: session.email, credits };
   }
 
-  // Un aviso por modo, y ninguno cuando la API ya cumple el contrato. Lo que
-  // se dice cambia porque lo que falta es distinto: con fixtures falta la API
-  // entera; con la v1 falta el dato de salud, que es el que sostiene el
-  // principio del catalogo honesto (doc §1.2).
+  // Aviso solo con fixtures, donde falta la API entera.
+  //
+  // El aviso de la v1 ("Catalogo real, salud sin verificar") lo saco el PO el
+  // 17/12/2026. Lo que decia NO desaparecio del producto: `health-badge.tsx`
+  // sigue marcando "Sin verificar" scraper por scraper cuando
+  // `health_source` es `unreported`, que es donde la persona decide si
+  // ejecuta o no. Lo que se pierde es el aviso GLOBAL, de cabecera.
+  //
+  // Lo que eso implica, para que quede dicho: la v1 publica como activo
+  // `mercadolibre-pdp`, que la auditoria del 18/11/2026 encontro roto. Sin la
+  // banda, quien entra al catalogo no lee de entrada que la salud no esta
+  // verificada; lo lee recien en cada scraper. Si alguna vez se quita tambien
+  // el badge por scraper, el catalogo pasa a mentir en verde y eso si rompe
+  // el principio del catalogo honesto (doc §1.2).
   const notice =
     mode === 'fixtures'
       ? { label: t.provisional.label, body: t.provisional.body }
-      : mode === 'backend-v1'
-        ? { label: t.provisional.v1Label, body: t.provisional.v1Body }
-        : null;
+      : null;
 
   return (
      /* data-zone="public" cambia las variables de superficie a la paleta oscura
@@ -128,7 +136,10 @@ export default async function SiteLayout({
         </div>
       )}
 
-      <main className="pt-24">{children}</main>
+      {/* El mismo token que usa `.public-field` para estirarse hacia arriba
+          (ver app/globals.css). Si se cambia uno sin el otro, vuelve la
+          banda oscura detras del navbar. */}
+      <main className="pt-[var(--site-header-space)]">{children}</main>
 
       <Footer t={t} lang={lang as Locale} />
     </div>

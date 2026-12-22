@@ -48,7 +48,7 @@ export function AppScraperCard({
   const mono = monogramStyle(company);
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-raised)] p-6 transition-shadow hover:shadow-lg">
+    <article className="surface-card flex flex-col gap-4 p-6 transition-shadow hover:shadow-lg">
       <div className="flex items-start gap-4">
         {/* Mismo monograma que la grilla de sitios: adentro de un sitio, las
             tarjetas comparten el color de la empresa. Ver company-grid.tsx. */}

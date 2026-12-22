@@ -73,7 +73,10 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
           <div>
             {/* Mismo tratamiento que el eyebrow de la landing: pill con borde,
                 no texto uppercase pelado. Mismo rol, mismo tratamiento. */}
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+            {/* `--text` y no `--text-muted`, igual que la pastilla de la
+                landing: 12px sobre relleno translucido medido en 3,96:1,
+                abajo del 4,5 de WCAG 1.4.3. */}
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-wide text-[var(--text)]">
               <LogIn className="h-3.5 w-3.5" aria-hidden />
               {t.auth.eyebrow}
             </p>

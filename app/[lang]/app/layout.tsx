@@ -81,9 +81,7 @@ export default async function AppZoneLayout({
   const notice =
     mode === 'fixtures'
       ? { label: t.provisional.label, body: t.provisional.body }
-      : mode === 'backend-v1'
-        ? { label: t.provisional.v1Label, body: t.provisional.v1Body }
-        : null;
+      : null;
 
   // Los textos del riel se arman aca, acotados: el shell es cliente y todo lo
   // que recibe se serializa en el HTML de cada pantalla. Ver ShellCopy.

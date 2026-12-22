@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { AppBackdrop } from '@/components/app/app-backdrop';
 import { usePathname } from 'next/navigation';
 import {
   AlertTriangle,
@@ -175,16 +176,16 @@ export function AppShell({
       data-zone="app"
       className="relative flex h-screen overflow-hidden bg-[var(--surface-sunken)] text-[var(--text)]"
     >
-      {/* ── Fondo de estrellas con parallax ────────────────────────────────
-          Tres capas a 50s / 35s / 20s, detras de todo (z-0). Es de Crawlos;
-          lo que Crawlos no tiene es el corte por prefers-reduced-motion, que
-          vive en globals.css. `aria-hidden` y `pointer-events-none`: es
-          decoracion y no puede comerse un click ni anunciarse. */}
-      <div className="app-stars" aria-hidden>
-        <div className="app-stars-layer app-stars-1" />
-        <div className="app-stars-layer app-stars-2" />
-        <div className="app-stars-layer app-stars-3" />
-      </div>
+      {/* ── Fondo decorativo ───────────────────────────────────────────────
+          Heatwave (canvas WebGL2) detras de todo (z-0), con el campo de
+          estrellas de Crawlos como fallback cuando no hay WebGL2. Se ve uno
+          o el otro, nunca los dos. `aria-hidden` y `pointer-events-none`:
+          es decoracion y no puede comerse un click ni anunciarse.
+
+          Montado UNA sola vez, sin `key` atada a la ruta: el shell sobrevive
+          las navegaciones y remontarlo por pantalla iria quemando contextos
+          WebGL hasta que el fondo desaparezca solo. */}
+      <AppBackdrop />
 
       {/* ── Overlay del cajon movil ─────────────────────────────────────────
           aria-hidden porque cerrar ya tiene su propio boton rotulado en la
@@ -264,11 +265,17 @@ function Rail({
       id="as-lab-rail"
       className={cn(
         'fixed inset-y-0 left-0 z-50 flex w-64 flex-col',
-        /* El borde derecho NO es decoracion. El gradiente del riel termina en
-           el mismo navy que el fondo de la pagina, asi que de la mitad para
-           abajo el limite entre riel y contenido desaparecia: la lista de
-           navegacion quedaba flotando sobre nada. */
-        'brand-surface border-r border-white/10',
+        /* El limite del riel NO es decoracion: el panel y el fondo de la
+           pagina comparten navy, asi que sin canto la lista de navegacion
+           queda flotando sobre nada. Antes lo resolvia un `border-r`; ahora
+           lo resuelven el filo completo, el brillo interior y la sombra que
+           trae `.brand-surface`, que ademas es lo que hace que se lea como
+           una lamina de vidrio y no como una mancha.
+
+           Flotante y redondeado de `md` para arriba, como la referencia. En
+           viewport chico sigue siendo un cajon a sangre: un panel flotante
+           ahi se comeria ancho de pantalla, que es lo que mas escasea. */
+        'brand-surface rounded-r-3xl md:m-3 md:rounded-3xl',
         /* ── Por que `invisible` y no solo `-translate-x-full` ─────────────
            El traslado mueve el riel pero NO lo saca del orden de tabulacion
            ni del arbol de accesibilidad: en un viewport chico, el primer Tab
@@ -390,6 +397,12 @@ function NavLink({ item }: { item: NavItem }) {
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+        /* OJO con subir este `/20`: el blanco se apila sobre el panel de
+           vidrio del riel y es lo primero que se cae. Medido sobre el fondo
+           actual da 4,90:1 contra el 4,5 de WCAG 1.4.3, o sea 0,40 de
+           margen. Si alguna vez se aclara el fondo de la zona app, este
+           valor hay que bajarlo (con un campo de luz violeta detras medimos
+           4,10:1, que no pasa). */
         active ? 'bg-white/20 text-white' : 'text-white hover:bg-white/10 hover:text-white',
       )}
     >

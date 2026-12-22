@@ -71,7 +71,7 @@ export function ScraperTabs({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--surface-border)] bg-[var(--surface-raised)]">
+    <div className="surface-card overflow-hidden">
       <div
         role="tablist"
         aria-label={t.appDetail.tabsLabel}

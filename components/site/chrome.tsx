@@ -1,10 +1,30 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { AlertTriangle, CircleUser, ExternalLink, FlaskConical, LogIn, LogOut, Wallet } from 'lucide-react';
+import {
+  AlertTriangle,
+  Building2,
+  Calendar,
+  CircleUser,
+  ExternalLink,
+  Facebook,
+  Github,
+  GraduationCap,
+  Instagram,
+  LayoutGrid,
+  Linkedin,
+  LogIn,
+  LogOut,
+  Mail,
+  MapPin,
+  Phone,
+  Wallet,
+  Youtube,
+} from 'lucide-react';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
-import { BrandBar } from '@/components/brand/brand';
 import { cn } from '@/lib/utils';
 import { logoutAction } from '@/lib/auth/actions';
+import { SiteMenus } from '@/components/site/site-menus';
 
 /* ============================================================================
    CHROME DE LA ZONA PUBLICA
@@ -48,16 +68,34 @@ export function Navbar({
   /** `null` = nadie entro. El navbar no lee cookies: le llega resuelto. */
   session: NavSession | null;
 }) {
-  const otherLang: Locale = lang === 'es' ? 'en' : 'es';
+  /* El selector EN/ES salio del navbar por pedido. Las rutas `/en` y `/es`
+     siguen existiendo y funcionando: lo que se fue es la unica forma de
+     cambiar de idioma DESDE la interfaz. Hoy solo se llega escribiendo la
+     URL. Esto toca la Q16 del doc (idiomas del sitio, duena: Angelica): si
+     la respuesta es que el sitio es bilingue, hay que devolver un selector
+     en algun lado. */
 
   return (
     <header className="fixed inset-x-0 top-0 z-50">
       <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
         <nav className="flex items-center justify-between gap-4 rounded-full border border-white/20 bg-black/60 px-4 py-2.5 backdrop-blur-md sm:px-6 sm:py-3">
           <Link href={`/${lang}`} className="flex items-center gap-2 text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">
-              <FlaskConical className="h-4 w-4" aria-hidden />
-            </span>
+            {/* La marca real de autoscraping.com (public/logo.png, bajada del
+                sitio el 17/12/2026 con permiso). Reemplaza al matraz, que era
+                un sustituto.
+
+                `aria-hidden` y `alt=""`: es decorativa, el nombre lo dice el
+                texto de al lado. Anunciarla seria decir "AUTOScraping" dos
+                veces a un lector de pantalla. */}
+            <Image
+              src="/logo.png"
+              alt=""
+              width={389}
+              height={194}
+              priority
+              className="h-7 w-auto"
+              aria-hidden
+            />
             <span className="text-base font-bold leading-none sm:text-lg">
               AUTOScraping
               <span className="ml-1.5 rounded bg-white/15 px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold uppercase tracking-wide">
@@ -67,12 +105,55 @@ export function Navbar({
           </Link>
 
           <div className="flex items-center gap-1 sm:gap-5">
+            {/* Con icono adelante, como autoscraping.com. `inline-flex` y no
+                `inline`: sin eso el icono y el texto no comparten linea de
+                base y el item queda desalineado con los de al lado. */}
             <Link
               href={`/${lang}/app/scrapers`}
-              className="hidden text-sm text-white transition-colors hover:text-white/75 sm:inline"
+              className="hidden items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75 sm:inline-flex"
             >
+              {/* `Layers` es de "Soluciones" en el navbar de referencia, asi
+                  que el Catalogo (que es nuestro, no existe en el sitio)
+                  lleva otro: con los dos iguales, dos destinos distintos se
+                  leian como el mismo item. */}
+              <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden />
               {t.nav.catalog}
             </Link>
+
+            {/* Los dos desplegables del sitio. Son cliente porque necesitan
+                estado; ver components/site/site-menus.tsx. */}
+            <SiteMenus sitio={SITE_URL} lang={lang} textos={t.nav} />
+
+            {/* ── Navegacion del sitio oficial ──────────────────────────────
+                Los enlaces corporativos de autoscraping.com, leidos del sitio
+                en vivo el 17/12/2026. SI interpolan `lang`: el sitio tiene
+                version en ingles (autoscraping.com/en) y su propio navbar
+                arma estas rutas igual, con el locale adelante. Un comentario
+                anterior aca decia lo contrario y estaba equivocado.
+
+                FALTAN "Soluciones" y "Recursos", que en el sitio son
+                desplegables. Su contenido no esta en el DOM hasta que se
+                abren y no se pudo leer en cuatro intentos. No se inventan:
+                un menu con chevron que lleva a una URL adivinada es peor que
+                no tenerlo. Pendiente de que alguien pase los items.
+
+                `lg:inline-flex` y no `sm:`: con estos items en tablet la
+                pildora se queda sin aire. */}
+            <a
+              href={`${SITE_URL}/${lang}/academy`}
+              className="hidden items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75 lg:inline-flex"
+            >
+              <GraduationCap className="h-4 w-4 shrink-0" aria-hidden />
+              Academy
+            </a>
+
+            <a
+              href={`${SITE_URL}/${lang}/about`}
+              className="hidden items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75 lg:inline-flex"
+            >
+              <Building2 className="h-4 w-4 shrink-0" aria-hidden />
+              {t.nav.company}
+            </a>
 
             {/* La zona app solo se ofrece con sesion ACTIVA, no con sesion
                 caducada: ese link redirigiria al login, o sea que seria un
@@ -87,13 +168,25 @@ export function Navbar({
               </Link>
             )}
 
-            <Link
-              href={`/${otherLang}`}
-              className="rounded px-2 py-1 text-xs font-medium uppercase text-white/70 transition-colors hover:text-white"
-              aria-label={otherLang === 'en' ? 'Switch to English' : 'Cambiar a español'}
+            {/* ── Los dos CTA, a la par ──────────────────────────────────
+                "Agendar Reunion" se movio aca desde la lista de enlaces para
+                quedar pegado a "Entrar", y va en violeta pleno porque eso es
+                lo que es en autoscraping.com.
+
+                Eso deja a "Entrar" como boton secundario con borde. Es
+                deliberado y tiene un costo que conviene saber: en la landing
+                de un producto, la accion que mas importa suele ser entrar AL
+                producto, no agendar una reunion. Si alguna vez se quiere al
+                reves, se intercambian las dos clases y listo.
+
+                Sale con o sin sesion, igual que en el sitio. */}
+            <a
+              href={`${SITE_URL}/${lang}/book-a-meeting`}
+              className="brand-tile hidden h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-white transition-[filter] hover:brightness-110 sm:inline-flex"
             >
-              {otherLang}
-            </Link>
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {t.nav.bookMeeting}
+            </a>
 
             {session ? (
               /* ── Con sesion: quien sos, cuanto tenes, y como salir ────────
@@ -191,7 +284,9 @@ export function Navbar({
                  despues no se puede usar genera soporte, no clientes. */
               <Link
                 href={`/${lang}/login`}
-                className="brand-tile inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-white transition-[filter] hover:brightness-110"
+                /* El "Secondary" de la referencia Clear Glass: vidrio
+                   transparente con bisel, no un borde claro. */
+                className="glass-clear glass-edge inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-white transition-colors"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden />
                 {t.nav.login}
@@ -204,63 +299,166 @@ export function Navbar({
   );
 }
 
-export function Footer({ t, lang }: { t: Dictionary; lang: Locale }) {
-  return (
-    <footer className="relative mt-20 border-t border-white/10 bg-[var(--surface-sunken)]">
-      <BrandBar className="absolute left-0 top-0" />
+/* ── Datos del pie, tomados del sitio oficial ─────────────────────────────
+   Leidos de autoscraping.com en vivo el 17/12/2026, no de memoria. El email
+   venia ofuscado por Cloudflare en el HTML y se leyo de la pagina renderizada.
 
-      <div className="mx-auto max-w-7xl px-6 py-12">
-        <div className="flex flex-col gap-8 sm:flex-row sm:justify-between">
+   Las rutas interpolan `lang`: el sitio tiene version en ingles
+   (autoscraping.com/en) y arma sus propias rutas con el locale adelante.
+   Un comentario anterior aca afirmaba que no existia `/en`; era falso.
+
+   Esto es una COPIA, no una fuente: si el sitio oficial cambia un enlace o
+   una direccion, aca no se entera nadie. */
+const SOCIALS = [
+  { Icon: Linkedin, label: 'LinkedIn', href: 'https://www.linkedin.com/company/autoscraping' },
+  { Icon: Instagram, label: 'Instagram', href: 'https://www.instagram.com/autoscraping' },
+  { Icon: Facebook, label: 'Facebook', href: 'https://www.facebook.com/autoscraping' },
+  { Icon: Github, label: 'GitHub', href: 'https://github.com/autoscraping' },
+  { Icon: Youtube, label: 'YouTube', href: 'https://www.youtube.com/@Autoscraping' },
+] as const;
+
+const CONTACTO = [
+  { Icon: Mail, text: 'info@autoscraping.com', href: 'mailto:info@autoscraping.com' },
+  { Icon: Phone, text: '+1 (631) 400-4766', href: 'tel:+16314004766' },
+  { Icon: MapPin, text: 'Urquiza 123, Santiago del Estero, Argentina', href: null },
+  { Icon: MapPin, text: '8 The Green STE A Dover, DE 19901, USA', href: null },
+] as const;
+
+export function Footer({ t, lang }: { t: Dictionary; lang: Locale }) {
+  const legales = [
+    { label: t.siteFooter.privacy, href: `${SITE_URL}/${lang}/privacy-policy` },
+    { label: t.siteFooter.terms, href: `${SITE_URL}/${lang}/terms-and-conditions` },
+    { label: t.siteFooter.disclaimer, href: `${SITE_URL}/${lang}/disclaimer` },
+    { label: t.siteFooter.cookies, href: `${SITE_URL}/${lang}/cookie-policy` },
+  ];
+
+  return (
+    /* `site-footer` trae el gradiente del pie oficial (ver app/globals.css).
+       Reemplaza al `bg-[var(--surface-sunken)]` plano que habia antes. */
+    /* Sin `BrandBar`. Esa franja de colores arriba del pie venia del diseno
+       anterior y el pie oficial de autoscraping.com no la tiene: con el
+       gradiente del sitio puesto, quedaba como una linea suelta que no
+       pertenece a ninguno de los dos. `BrandBar` sigue existiendo en
+       components/brand/brand.tsx, ahora sin usar.
+
+       Tampoco lleva `mt-20`. Ese margen dejaba ver el fondo plano de la
+       pagina entre el contenido y el pie: con todo navy liso no se notaba,
+       pero con el campo de luz arriba y el gradiente del pie abajo quedaba
+       una banda oscura con dos bordes duros, que es justo lo que no tiene
+       que haber ahi. El aire lo pone el `py-14` de adentro. */
+    <footer className="site-footer relative">
+
+      <div className="relative mx-auto max-w-7xl px-6 py-14">
+        <div className="grid gap-10 md:grid-cols-3">
+          {/* ── Marca ──────────────────────────────────────────────────── */}
           <div className="max-w-xs">
-            <p className="text-base font-bold text-white">
-              AUTOScraping
-              <span className="ml-1.5 rounded bg-white/15 px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold uppercase tracking-wide">
+            <p className="text-xl font-bold leading-none text-white">
+              AUTO<span className="text-[var(--color-brand-violet-ink)]">Scraping</span>
+              {/* El sufijo "Lab" NO esta en el pie del sitio oficial. Se deja
+                  a proposito: este pie es el de AS Lab, y sin el sufijo la
+                  pagina no dice en que producto estas parado. Es la misma
+                  regla que ya aplica el navbar. */}
+              <span className="ml-2 rounded bg-white/15 px-1.5 py-0.5 align-middle text-[0.6rem] font-semibold uppercase tracking-wide">
                 Lab
               </span>
             </p>
-            <p className="mt-2 text-sm text-[var(--text-muted)]">
-              {lang === 'es'
-                ? 'Scrapers a demanda, con salud verificada y cobro por registro obtenido.'
-                : 'On-demand scrapers with verified health, charged per record returned.'}
+
+            <p className="mt-4 text-sm leading-relaxed text-white/75">
+              {t.siteFooter.tagline}
             </p>
-          </div>
 
-          <nav className="flex gap-12">
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                {t.footer.product}
-              </h2>
-              <ul className="mt-3 space-y-2 text-sm">
-                <li>
-                  <Link href={`/${lang}/app/scrapers`} className="text-[var(--text)] hover:text-white">
-                    {t.nav.catalog}
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                {t.footer.company}
-              </h2>
-              <ul className="mt-3 space-y-2 text-sm">
-                <li>
+            <ul className="mt-6 flex flex-wrap gap-2">
+              {SOCIALS.map(({ Icon, label, href }) => (
+                <li key={label}>
                   <a
-                    href={SITE_URL}
-                    className="inline-flex items-center gap-1.5 text-[var(--text)] hover:text-white"
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={label}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20"
                   >
-                    {t.footer.backToSite}
-                    <ExternalLink className="h-3 w-3" aria-hidden />
+                    <Icon className="h-4 w-4" aria-hidden />
                   </a>
                 </li>
-              </ul>
-            </div>
+              ))}
+            </ul>
+          </div>
+
+          {/* ── Links ──────────────────────────────────────────────────── */}
+          <nav aria-label={t.siteFooter.links}>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+              {t.siteFooter.links}
+            </h2>
+            <ul className="mt-4 space-y-3 text-sm">
+              <li>
+                <a href={`${SITE_URL}/${lang}`} className="text-white/75 transition-colors hover:text-white">
+                  {t.siteFooter.home}
+                </a>
+              </li>
+              <li>
+                <a href={`${SITE_URL}/${lang}/data-factory`} className="text-white/75 transition-colors hover:text-white">
+                  {t.siteFooter.dataFactory}
+                </a>
+              </li>
+              <li>
+                <a href={`${SITE_URL}/${lang}/data-squad`} className="text-white/75 transition-colors hover:text-white">
+                  {t.siteFooter.dataSquad}
+                </a>
+              </li>
+              <li>
+                <a href={`${SITE_URL}/${lang}/about`} className="text-white/75 transition-colors hover:text-white">
+                  {t.siteFooter.about}
+                </a>
+              </li>
+              {/* El catalogo NO esta en el pie oficial, y se agrega igual: este
+                  es el pie de AS Lab, y dejar al producto sin su propia
+                  navegacion en su propio pie seria una regresion. */}
+              <li>
+                <Link href={`/${lang}/app/scrapers`} className="text-white/75 transition-colors hover:text-white">
+                  {t.nav.catalog}
+                </Link>
+              </li>
+            </ul>
           </nav>
+
+          {/* ── Contacto ───────────────────────────────────────────────── */}
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-white">
+              {t.siteFooter.contact}
+            </h2>
+            <ul className="mt-4 space-y-3 text-sm">
+              {CONTACTO.map(({ Icon, text, href }) => (
+                <li key={text} className="flex items-start gap-2.5">
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-white/75" aria-hidden />
+                  {href ? (
+                    <a href={href} className="text-white/75 transition-colors hover:text-white">
+                      {text}
+                    </a>
+                  ) : (
+                    <span className="text-white/75">{text}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        <p className="mt-10 border-t border-white/10 pt-6 text-xs text-[var(--text-muted)]">
-          © {new Date().getFullYear()} AUTOScraping. {t.footer.rights}
-        </p>
+        {/* ── Barra legal ──────────────────────────────────────────────── */}
+        <div className="mt-12 flex flex-col gap-4 border-t border-white/15 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-white/70">
+            © {new Date().getFullYear()} AUTOScraping. {t.footer.rights}
+          </p>
+
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+            {legales.map(({ label, href }) => (
+              <li key={href}>
+                <a href={href} className="text-white/70 transition-colors hover:text-white">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </footer>
   );

@@ -115,7 +115,7 @@ export function CompanyGrid({
       </header>
 
       {/* ── Filtros ───────────────────────────────────────────────────────── */}
-      <section className="grid grid-cols-1 gap-4 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-raised)] p-6 md:grid-cols-4">
+      <section className="surface-card grid grid-cols-1 gap-4 p-6 md:grid-cols-4">
         <div className="md:col-span-2">
           <label htmlFor="company-q" className="mb-2 block text-sm font-medium text-[var(--text)]">
             {t.companies.searchLabel}
@@ -248,7 +248,7 @@ function CompanyCard({
     <Link
       href={`/${lang}/app/scrapers/${encodeURIComponent(company.slug)}`}
       className={cn(
-        'group flex flex-col gap-4 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-raised)] p-6',
+        'surface-card group flex flex-col gap-4 p-6',
         'transition-shadow hover:shadow-lg',
       )}
     >

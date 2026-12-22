@@ -13,7 +13,7 @@ export default function InvoicesLoading() {
         <Bar className="h-20 w-40 rounded-2xl" />
       </div>
 
-      <div className="mt-8 overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-raised)] shadow-sm">
+      <div className="surface-card mt-8 overflow-hidden shadow-sm">
         <div className="border-b border-[var(--surface-border)] bg-[var(--surface-sunken)] px-5 py-3.5">
           <Bar className="h-3 w-full max-w-2xl" />
         </div>

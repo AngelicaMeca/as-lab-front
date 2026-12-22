@@ -67,7 +67,9 @@ export function ScraperCard({
           <h3 className="truncate text-base font-semibold leading-tight text-[var(--text-strong)]">
             <Link
               href={detailHref}
-              className="hover:text-brand-violet focus-visible:text-brand-violet"
+              /* Mismo motivo que el link de la landing: el token crudo es
+                 demasiado oscuro para texto. Se usa el "ink". */
+              className="hover:text-[var(--color-brand-violet-ink)] focus-visible:text-[var(--color-brand-violet-ink)]"
             >
               {scraper.name}
             </Link>
@@ -86,7 +88,16 @@ export function ScraperCard({
 
       {/* ── Tipo y que necesita ─────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge className="border-brand-violet/30 text-brand-violet">
+        {/* El texto va en el color por defecto de `Badge`, no en
+            `text-brand-violet`. Medido: el violeta de marca sobre esta
+            superficie da 2,37:1, muy abajo del 4,5 de WCAG 1.4.3 —y el icono
+            de adentro hereda ese color, asi que tampoco llegaba al 3:1 de
+            1.4.11—. La tinta clara `--color-brand-violet-ink` tampoco
+            alcanza: da 3,88:1 (calculado). El borde violeta se queda y sigue
+            distinguiendo a este badge de los de inputs; el tipo ademas va
+            escrito con todas las letras, asi que el color nunca fue el unico
+            portador (RNF-USA-02). */}
+        <Badge className="border-brand-violet/30">
           <TypeIcon className="h-3 w-3" aria-hidden />
           {scraper.type === 'discovery' ? t.catalog.filters.discovery : t.catalog.filters.pdp}
         </Badge>

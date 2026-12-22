@@ -90,7 +90,7 @@ export default async function InvoicesPage({
       ) : (
         <>
           {/* ── Tabla (desde md) ─────────────────────────────────────────── */}
-          <div className="mt-8 hidden overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-raised)] shadow-sm md:block">
+          <div className="surface-card mt-8 hidden overflow-hidden shadow-sm md:block">
             <table className="w-full border-collapse text-left">
               <thead className="bg-[var(--surface-sunken)]">
                 <tr className="border-b border-[var(--surface-border)]">
