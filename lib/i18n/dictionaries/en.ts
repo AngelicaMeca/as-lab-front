@@ -41,6 +41,25 @@ export const en: Dictionary = {
       list: 'Principles',
       goTo: 'Go to principle',
     },
+    principlesAside: {
+      eyebrow: 'How we work',
+      title: 'The process is the product',
+      body: 'Most data vendors sell you the result and keep the process: you never learn when the data was taken, what was tried, or why rows are missing. Here every run shows its inputs, its date and its cost. That is what makes these three principles possible.',
+      points: [
+        {
+          title: 'You see the output before you run',
+          body: 'Every scraper shows a real sample of its output, as a table, with the column names you will actually get.',
+        },
+        {
+          title: 'The cost is a ceiling',
+          body: 'We work it out before the run, per 1,000 records. It is a ceiling, not a prediction: you can pay less, never more.',
+        },
+        {
+          title: 'If nobody verified it, we say so',
+          body: "When we cannot confirm a scraper's health, the card says so. We would rather look bad than paint a green we never measured.",
+        },
+      ],
+    },
     principles: [
       {
         title: 'An honest catalog',

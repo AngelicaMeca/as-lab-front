@@ -181,39 +181,89 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
             quedan atras hasta que alguien toque algo, y en una landing
             la mayoria no toca nada. El componente ya frena solo cuando
             el puntero esta encima o algo adentro tiene el foco. */}
-        <div className="h-[460px]">
-          <DepthCarousel
-            items={t.landing.principles.map((p, i) => {
-              const Icon = principleIcons[i] ?? ShieldCheck;
-              return {
-                content: (
-                  <>
-                    <IconTile>
-                      <Icon className="h-6 w-6" aria-hidden />
-                    </IconTile>
-                    <h2 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">
-                      {p.title}
-                    </h2>
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
-                  </>
-                ),
-              };
-            })}
-            cardWidth={320}
-            cardHeight={400}
-            radius={20}
-            depth={220}
-            spread={90}
-            tilt={22}
-            perspective={1400}
-            visibleCards={3}
-            falloff={0.2}
-            blur={6}
-            tint="var(--color-brand-navy)"
-            autoplay
-            loop
-            labels={t.landing.principlesDeck}
-          />
+        {/* Dos columnas: el deck a la izquierda y el texto que lo acompana a
+            la derecha. Solo con el deck, los principios se leian de a uno y
+            en el medio de la pagina, sin nada alrededor que dijera de que
+            son principios ni que los conectara con lo que el producto hace.
+
+            La columna del deck tiene ancho FIJO, y ese numero no es
+            decorativo: el componente escala TODAS las cards al ancho que le
+            toca, con `cardWidth + spread * 2 + 120` como el ancho en el que
+            no necesita achicarlas (ver el ResizeObserver del .jsx). Con 300
+            y 78 eso da 576px. Una columna mas angosta no recorta el deck:
+            lo encoge entero, y con 480px las cards salian al 83% y el
+            parrafo quedaba en letra chica.
+
+            `items-center` y no `items-start`: el deck tiene alto fijo y el
+            texto no, asi que apoyarlos arriba deja al deck colgando del
+            primer parrafo. */}
+        <div className="grid items-center gap-10 lg:grid-cols-[576px_minmax(0,1fr)] lg:gap-16">
+          <div className="h-[440px]">
+            <DepthCarousel
+              items={t.landing.principles.map((p, i) => {
+                const Icon = principleIcons[i] ?? ShieldCheck;
+                return {
+                  content: (
+                    <>
+                      <IconTile>
+                        <Icon className="h-6 w-6" aria-hidden />
+                      </IconTile>
+                      {/* `h3` y no `h2`: el encabezado de esta seccion es el
+                          de la columna de al lado. Tres `h2` dentro de una
+                          seccion que ya tiene el suyo le dan al lector de
+                          pantalla cuatro titulos del mismo nivel y ningun
+                          orden. */}
+                      <h3 className="mt-5 text-lg font-semibold text-[var(--text-strong)]">
+                        {p.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{p.body}</p>
+                    </>
+                  ),
+                };
+              })}
+              cardWidth={300}
+              cardHeight={380}
+              radius={20}
+              depth={220}
+              spread={78}
+              tilt={22}
+              perspective={1400}
+              visibleCards={3}
+              falloff={0.2}
+              blur={6}
+              tint="var(--color-brand-navy)"
+              autoplay
+              loop
+              labels={t.landing.principlesDeck}
+            />
+          </div>
+
+          {/* La columna de texto. Los tres puntos de abajo no repiten los
+              principios del deck: los bajan a lo concreto, y cada uno cuelga
+              de algo que el contrato ya sostiene. Van en un `dl` porque son
+              pares termino/definicion, no una lista de frases sueltas. */}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+              {t.landing.principlesAside.eyebrow}
+            </p>
+            <h2 className="mt-3 text-2xl font-bold leading-tight text-[var(--text-strong)] sm:text-3xl">
+              {t.landing.principlesAside.title}
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text)]">
+              {t.landing.principlesAside.body}
+            </p>
+
+            <dl className="mt-8 max-w-xl space-y-5">
+              {t.landing.principlesAside.points.map((p) => (
+                <div key={p.title} className="border-t border-[var(--card-glass-border)] pt-4">
+                  <dt className="text-sm font-semibold text-[var(--text-strong)]">{p.title}</dt>
+                  <dd className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
+                    {p.body}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       </section>
 

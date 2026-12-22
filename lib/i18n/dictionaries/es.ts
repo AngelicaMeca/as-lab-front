@@ -49,6 +49,31 @@ export const es = {
       list: 'Principios',
       goTo: 'Ir al principio',
     },
+    /* El texto que acompana al deck. Los tres puntos NO repiten los tres
+       principios de las cards: los bajan a lo que el producto hace de
+       verdad, y cada uno cuelga de algo que el contrato ya sostiene (el
+       output de ejemplo del §12.3, el techo de costo de RF-CRE-02, el
+       `health_source` del contrato). Nada de planes ni de precios: eso es
+       la Q2 y no la decide quien programa. */
+    principlesAside: {
+      eyebrow: 'Cómo trabajamos',
+      title: 'El proceso es el producto',
+      body: 'Casi todos los proveedores de datos te venden el resultado y se guardan el proceso: no sabés de cuándo es el dato, ni qué se intentó, ni por qué faltan filas. Acá cada corrida deja a la vista sus inputs, su fecha y su costo. Eso es lo que hacen posible estos tres principios.',
+      points: [
+        {
+          title: 'Ves la salida antes de correr',
+          body: 'Cada scraper muestra un ejemplo real de su output, en tabla y con los nombres de columna que vas a recibir.',
+        },
+        {
+          title: 'El costo es un techo',
+          body: 'Lo calculamos antes de ejecutar, por cada 1.000 registros. Es un techo, no una predicción: podés pagar menos, nunca más.',
+        },
+        {
+          title: 'Si nadie lo verificó, lo decimos',
+          body: 'Cuando no podemos confirmar la salud de un scraper, la tarjeta lo dice. Preferimos quedar mal a pintar un verde que no medimos.',
+        },
+      ],
+    },
     principles: [
       {
         title: 'Catálogo honesto',
