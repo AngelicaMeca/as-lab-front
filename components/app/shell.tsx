@@ -316,7 +316,15 @@ function Rail({
               `aria-hidden` y `alt=""`: es decorativa, el nombre lo dice el
               texto de al lado. Anunciarla seria decir "AUTOScraping" dos
               veces a un lector de pantalla. */}
-          <Image src="/logo.png" alt="" width={389} height={194} className="h-11 w-auto" aria-hidden />
+          <Image
+            src="/logo.png"
+            alt=""
+            width={389}
+            height={194}
+            priority
+            className="h-11 w-auto"
+            aria-hidden
+          />
           <span className="text-base font-bold leading-none">
             AUTOScraping
             <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold uppercase tracking-wide">
