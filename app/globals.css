@@ -71,6 +71,11 @@
   /* ── Tipografia ──────────────────────────────────────────────────────── */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  /* Display. Solo para el acento del titular del hero, en cursiva: no es una
+     familia de texto y no tiene bold propio (ver app/layout.tsx). El fallback
+     tambien va serif, asi que mientras la fuente carga el titular no cambia
+     de genero, solo de dibujo. */
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
 
   /* ── Radio ───────────────────────────────────────────────────────────── */
   --radius-card: 1rem;

@@ -113,7 +113,20 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
               fontSize="inherit"
               fontWeight="inherit"
             />{' '}
-            <GradientText>
+            {/* `font-display font-normal italic`: la cursiva y la familia
+                se heredan hasta cada letra que parte `FoldText`, que no toca
+                ni `font-family` ni `font-style`. `font-normal` es
+                obligatorio y no estetico: el `h1` es `font-bold` y esta
+                familia no tiene bold, asi que heredarlo le pide al
+                navegador una negrita sintetica.
+
+                `tracking-normal` por la misma razon: el `h1` lleva
+                `tracking-tight`, que es el ajuste optico de Inter en bold y
+                a tamano grande. Una cursiva serif ya viene con sus letras
+                inclinadas una contra otra; restarle espacio ademas las
+                empasta. `.fold-text` hereda el `letter-spacing`, asi que
+                alcanza con ponerlo aca. */}
+            <GradientText className="font-display font-normal italic tracking-normal">
               <FoldText
                 text={t.landing.titleAccent}
                 splitBy="char"
