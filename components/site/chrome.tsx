@@ -10,7 +10,6 @@ import {
   Github,
   GraduationCap,
   Instagram,
-  LayoutGrid,
   Linkedin,
   LogIn,
   LogOut,
@@ -105,20 +104,11 @@ export function Navbar({
           </Link>
 
           <div className="flex items-center gap-1 sm:gap-5">
-            {/* Con icono adelante, como autoscraping.com. `inline-flex` y no
-                `inline`: sin eso el icono y el texto no comparten linea de
-                base y el item queda desalineado con los de al lado. */}
-            <Link
-              href={`/${lang}/app/scrapers`}
-              className="hidden items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75 sm:inline-flex"
-            >
-              {/* `Layers` es de "Soluciones" en el navbar de referencia, asi
-                  que el Catalogo (que es nuestro, no existe en el sitio)
-                  lleva otro: con los dos iguales, dos destinos distintos se
-                  leian como el mismo item. */}
-              <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden />
-              {t.nav.catalog}
-            </Link>
+            {/* Aca iba "Catalogo", el unico item propio en una barra de
+                enlaces al sitio comercial. Se saco a pedido. El catalogo
+                sigue teniendo tres puertas: el CTA del hero, el enlace de
+                "Listos para correr" y el item del pie, mas abajo en este
+                mismo archivo. */}
 
             {/* Los dos desplegables del sitio. Son cliente porque necesitan
                 estado; ver components/site/site-menus.tsx. */}
