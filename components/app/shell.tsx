@@ -2,12 +2,12 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { AppBackdrop } from '@/components/app/app-backdrop';
 import { usePathname } from 'next/navigation';
 import {
   AlertTriangle,
   ExternalLink,
-  FlaskConical,
   ChevronDown,
   CreditCard,
   FileText,
@@ -300,9 +300,15 @@ function Rail({
           no una marca aparte. */}
       <div className="flex items-center justify-between p-6">
         <Link href={`/${lang}`} className="flex items-center gap-2 text-white">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
-            <FlaskConical className="h-4 w-4" aria-hidden />
-          </span>
+          {/* El mismo logo que el navbar publico (public/logo.png), no el
+              matraz: AS Lab es un producto DENTRO de AUTOScraping, y dos
+              simbolos distintos para la misma marca la parten en dos.
+              `h-7 w-auto` es la medida del landing.
+
+              `aria-hidden` y `alt=""`: es decorativa, el nombre lo dice el
+              texto de al lado. Anunciarla seria decir "AUTOScraping" dos
+              veces a un lector de pantalla. */}
+          <Image src="/logo.png" alt="" width={389} height={194} className="h-7 w-auto" aria-hidden />
           <span className="text-base font-bold leading-none">
             AUTOScraping
             <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold uppercase tracking-wide">
@@ -547,9 +553,9 @@ function MobileHeader({
   return (
     <header className="app-header-surface relative z-10 flex items-center justify-between px-4 py-3 text-white md:hidden">
       <Link href={`/${lang}`} className="flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15">
-          <FlaskConical className="h-3.5 w-3.5" aria-hidden />
-        </span>
+        {/* Mismo logo que el riel. `h-6` y no `h-7`: el texto de al lado es
+            `text-sm`, asi que el logo baja con el. */}
+        <Image src="/logo.png" alt="" width={389} height={194} className="h-6 w-auto" aria-hidden />
         <span className="text-sm font-bold leading-none">
           AUTOScraping
           <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[0.6rem] font-semibold uppercase tracking-wide">
