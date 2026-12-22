@@ -4,7 +4,6 @@ import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { apiMode, getBalance } from '@/lib/api/server';
 import { AsLabApiError, ERR } from '@/lib/contract/errors';
 import { getSessionStatus } from '@/lib/auth/session';
-import { demoUiRequested } from '@/lib/demo';
 import { AppShell, type ShellCopy } from '@/components/app/shell';
 
 /**
@@ -79,20 +78,17 @@ export default async function AppZoneLayout({
     console.error(`[app] no se pudo leer el saldo de la sesion (${code})`);
   }
 
-  // Hay DOS cosas que pueden ser ficticias y son independientes: los datos del
-  // catalogo (fixtures) y la sesion con su saldo (modo demo). Con backend real
-  // el catalogo es de verdad y la sesion puede no serlo, asi que el aviso se
-  // arma sumando solo las partes que de hecho aplican. Si se mostrara el aviso
-  // de fixtures con backend real diria algo falso sobre el catalogo; si no se
-  // mostrara nada con sesion demo, el saldo ficticio pasaria por real.
-  const avisos = [
-    mode === 'fixtures' ? t.provisional.body : null,
-    demoUiRequested() ? t.provisional.demo : null,
-  ].filter(Boolean);
-
-  const notice = avisos.length
-    ? { label: t.provisional.label, body: avisos.join(' ') }
-    : null;
+  // El aviso cubre UN caso: que los datos del catalogo sean fixtures. Eso es
+  // lo que protege el principio del catalogo honesto (doc §1.2), porque lo ve
+  // cualquiera que abra la app.
+  //
+  // La sesion demo NO lleva aviso, a pedido. Se puede sostener porque
+  // `demoUiRequested()` es falso con NODE_ENV=production: el modo no se
+  // enciende en un build real, asi que el unico que ve un saldo ficticio es
+  // quien puso la bandera en su propio .env y ya sabe que la puso. Si algun
+  // dia el modo demo pudiera encenderse en produccion, este aviso vuelve.
+  const notice =
+    mode === 'fixtures' ? { label: t.provisional.label, body: t.provisional.body } : null;
 
   // Los textos del riel se arman aca, acotados: el shell es cliente y todo lo
   // que recibe se serializa en el HTML de cada pantalla. Ver ShellCopy.

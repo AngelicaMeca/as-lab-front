@@ -5,7 +5,6 @@ import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { apiMode, getBalance } from '@/lib/api/server';
 import { AsLabApiError, ERR } from '@/lib/contract/errors';
 import { getSessionStatus } from '@/lib/auth/session';
-import { demoUiRequested } from '@/lib/demo';
 import { Footer, Navbar, type NavSession } from '@/components/site/chrome';
 
 export function generateStaticParams() {
@@ -110,17 +109,17 @@ export default async function SiteLayout({
   // verificada; lo lee recien en cada scraper. Si alguna vez se quita tambien
   // el badge por scraper, el catalogo pasa a mentir en verde y eso si rompe
   // el principio del catalogo honesto (doc §1.2).
-  // Mismo criterio que la zona app: catalogo ficticio y sesion ficticia son
-  // dos cosas independientes, y el aviso suma solo las que aplican. Con
-  // backend real el catalogo de aca es de verdad aunque la sesion sea demo.
-  const avisos = [
-    mode === 'fixtures' ? t.provisional.body : null,
-    demoUiRequested() ? t.provisional.demo : null,
-  ].filter(Boolean);
-
-  const notice = avisos.length
-    ? { label: t.provisional.label, body: avisos.join(' ') }
-    : null;
+  // El aviso cubre UN caso: que los datos del catalogo sean fixtures. Eso es
+  // lo que protege el principio del catalogo honesto (doc §1.2), porque lo ve
+  // cualquiera que abra la app.
+  //
+  // La sesion demo NO lleva aviso, a pedido. Se puede sostener porque
+  // `demoUiRequested()` es falso con NODE_ENV=production: el modo no se
+  // enciende en un build real, asi que el unico que ve un saldo ficticio es
+  // quien puso la bandera en su propio .env y ya sabe que la puso. Si algun
+  // dia el modo demo pudiera encenderse en produccion, este aviso vuelve.
+  const notice =
+    mode === 'fixtures' ? { label: t.provisional.label, body: t.provisional.body } : null;
 
   return (
      /* data-zone="public" cambia las variables de superficie a la paleta oscura

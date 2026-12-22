@@ -225,7 +225,6 @@ export const es = {
   provisional: {
     label: 'Datos de demostración',
     body: 'La API v2 todavía no existe (EP-5). El catálogo y los precios que ves son fixtures con la salud real de la auditoría del 18/11/2026. Los precios son provisorios hasta que se cierre el modelo de negocio.',
-    demo: 'La sesión y el saldo que ves también son ficticios: no hay ninguna cuenta real detrás. Se encienden con AS_LAB_DEMO_UI, solo fuera de producción. No tocan el catálogo ni las corridas: eso sigue viniendo de donde venía.',
   },
   /** Zona app: el dashboard de la cuenta. Doc EP-7, zona app de globals.css. */
   app: {
