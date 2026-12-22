@@ -2,8 +2,7 @@ import 'server-only';
 
 import { cookies } from 'next/headers';
 
-import { apiMode } from '@/lib/api/server';
-import { demoUiRequested } from '@/lib/demo';
+import { demoUiRequested, isDemoToken } from '@/lib/demo';
 
 /* ============================================================================
    SESION — LA COOKIE Y COMO SE LEE
@@ -79,40 +78,16 @@ function decodePayload(token: string): JwtPayload | null {
 }
 
 /**
- * `true` si el modo demo esta REALMENTE activo.
+ * `true` si el modo demo esta activo.
  *
- * `demoUiRequested()` sola no alcanza: mira `AS_LAB_DEMO_UI`, que la gente
- * deja encendida en su `.env.local` despues de probar. El modo demo tiene
- * tres guardas (ver lib/demo.ts) y la tercera es que no haya backend: con
- * uno configurado manda el backend, que es lo mismo que decide `apiMode()`
- * en los dos puntos de `lib/api/server.ts` que emiten y leen el saldo demo.
- *
- * Se consulta `apiMode()` en vez de releer el entorno aca para no tener dos
- * fuentes de verdad sobre cual es el modo.
+ * Dos guardas, las de `demoUiRequested`: fuera de produccion y con
+ * `AS_LAB_DEMO_UI` puesta. NO depende de que haya backend o no: el modo demo
+ * sirve justamente para entrar a la UI mientras el catalogo lo sirve el
+ * backend real. Lo que no puede es tocar datos del backend, y de eso se
+ * encarga `authedMode` en lib/api/server.ts, que nunca manda un token demo.
  */
 function demoSessionActive(): boolean {
-  return demoUiRequested() && apiMode() === 'fixtures';
-}
-
-/**
- * `true` si el token es uno de los que fabrica `makeDemoToken`: viene con
- * `alg: 'none'`, la firma literal `demo` y `demo: true` en el payload.
- *
- * Se miran las tres marcas y alcanza con una: el header por si algun dia el
- * payload cambia, y el payload por si cambia el header.
- */
-function isDemoToken(token: string, payload: JwtPayload): boolean {
-  if (payload.demo === true) return true;
-
-  const [rawHeader, , signature] = token.split('.');
-  if (signature === 'demo') return true;
-
-  try {
-    const header: unknown = JSON.parse(Buffer.from(rawHeader, 'base64url').toString('utf8'));
-    return !!header && typeof header === 'object' && (header as { alg?: unknown }).alg === 'none';
-  } catch {
-    return false;
-  }
+  return demoUiRequested();
 }
 
 /** Lo que se puede saber de un JWT sin verificarlo. `null` si no sirve. */
@@ -132,7 +107,7 @@ export function readToken(token: string): Session | null {
   // Es ademas la guarda que faltaba: `decodePayload` no verifica la firma, y
   // `alg: 'none'` es justo el token que cualquiera puede fabricar. Fuera del
   // modo demo no se acepta ninguno.
-  if (isDemoToken(token, payload) && !demoSessionActive()) return null;
+  if (isDemoToken(token) && !demoSessionActive()) return null;
 
   const { sub, exp } = payload;
   if (typeof sub !== 'string' || !sub) return null;
@@ -195,7 +170,7 @@ function hasExpiredPayload(token: string): boolean {
   // Un token demo descartado no es una sesion vencida: nunca fue una sesion.
   // Sin esta linea el riel diria "se te vencio la sesion" a quien solo tiene
   // la cookie que dejo el modo demo, que es mas confuso que no decir nada.
-  if (isDemoToken(token, payload) && !demoSessionActive()) return false;
+  if (isDemoToken(token) && !demoSessionActive()) return false;
 
   const exp = payload.exp;
   return typeof exp === 'number' && Number.isFinite(exp) && exp * 1000 <= Date.now();

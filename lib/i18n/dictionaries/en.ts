@@ -203,7 +203,7 @@ export const en: Dictionary = {
   provisional: {
     label: 'Demo data',
     body: 'The v2 API does not exist yet (EP-5). The catalog and prices you see are fixtures carrying the real health from the 18/11/2026 audit. Prices are provisional until the business model is settled.',
-    demo: 'The session and the balance you see are fictional too: there is no real account behind them. They are switched on with AS_LAB_DEMO_UI, outside production only and only without a backend.',
+    demo: 'The session and the balance you see are fictional too: there is no real account behind them. They are switched on with AS_LAB_DEMO_UI, outside production only. They do not touch the catalogue or the runs: those still come from wherever they came from.',
   },
   /** App zone: the account dashboard. Doc EP-7, app zone in globals.css. */
   app: {

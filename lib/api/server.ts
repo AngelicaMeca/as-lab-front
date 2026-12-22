@@ -28,7 +28,7 @@ import {
   type RunStatus,
 } from '@/lib/contract/runs';
 import { AsLabApiError, apiErrorSchema, ERR } from '@/lib/contract/errors';
-import { DEMO_CREDITS, DEMO_PLAN, demoUiRequested, makeDemoToken } from '@/lib/demo';
+import { DEMO_CREDITS, DEMO_PLAN, demoUiRequested, isDemoToken, makeDemoToken } from '@/lib/demo';
 import {
   purchaseListSchema,
   PURCHASES_PER_PAGE,
@@ -89,6 +89,24 @@ export function apiMode(): ApiMode {
 
 export function usingFixtures(): boolean {
   return apiMode() === 'fixtures';
+}
+
+/**
+ * El modo para una peticion AUTENTICADA, que no siempre es `apiMode()`.
+ *
+ * Un token del modo demo no existe para el backend: mandarlo solo consigue un
+ * 401 por pantalla. Asi que una peticion con token demo se trata como si no
+ * hubiera backend, y cae en la misma rama que ya existia para ese caso, que
+ * devuelve el vacio honesto de cada pantalla.
+ *
+ * Esto es lo que deja al modo demo convivir con el backend real: el catalogo,
+ * que es publico y no lleva token, lo sigue sirviendo el backend; lo de la
+ * cuenta, que si lo lleva, se queda en demo. Ninguna pantalla inventa datos
+ * del backend: el historial sigue vacio y las compras tambien.
+ */
+function authedMode(token?: string): ApiMode {
+  if (token && isDemoToken(token)) return 'fixtures';
+  return apiMode();
 }
 
 /**
@@ -303,11 +321,11 @@ export async function getCompany(
  * inventar registros de dinero, y el estado vacio ya dice lo que pasa.
  */
 export async function getPurchases(token: string, page = 1): Promise<PurchaseList> {
-  if (apiMode() === 'backend-v1') {
+  if (authedMode(token) === 'backend-v1') {
     return getBackendPurchases(token, page, PURCHASES_PER_PAGE);
   }
 
-  if (!usingFixtures()) {
+  if (authedMode(token) !== 'fixtures') {
     // El §10.2 no define todavia el endpoint de compras. Cuando exista, va aca.
     throw new AsLabApiError(ERR.NOT_IMPLEMENTED, 'La API v2 todavia no expone las compras.', 501);
   }
@@ -317,7 +335,7 @@ export async function getPurchases(token: string, page = 1): Promise<PurchaseLis
 
 /** Packs comprables. Vacio fuera de la v1, por la misma razon que arriba. */
 export async function getCreditPacks(token: string): Promise<CreditPack[]> {
-  if (apiMode() === 'backend-v1') return getBackendPacks(token);
+  if (authedMode(token) === 'backend-v1') return getBackendPacks(token);
   return [];
 }
 
@@ -329,7 +347,7 @@ export async function getCreditPacks(token: string): Promise<CreditPack[]> {
  * arma el backend: ver getBackendPortalUrl.
  */
 export async function getBillingPortalUrl(token: string): Promise<string | null> {
-  if (apiMode() !== 'backend-v1') return null;
+  if (authedMode(token) !== 'backend-v1') return null;
   try {
     return await getBackendPortalUrl(token);
   } catch (err) {
@@ -361,7 +379,10 @@ export async function estimateRun(slug: string, maxRecords: number, token?: stri
     let balance: number | null = null;
     if (token) {
       try {
-        balance = (await getUserCreditsV1(token)).credits;
+        // `getBalance` y no `getUserCreditsV1` a secas: con un token demo
+        // devuelve el saldo ficticio en vez de pegarle al backend con un
+        // token que no existe, y ademas esta memoizada por request.
+        balance = (await getBalance(token)).credits;
       } catch (err) {
         // El techo se devuelve igual con saldo desconocido: que la API de
         // creditos falle no es razon para dejar a alguien sin ver cuanto le
@@ -464,18 +485,20 @@ export async function createRun(payload: CreateRun): Promise<Run> {
  * creyendo que puede gastarlo (§7.6).
  */
 export async function loginWithPassword(email: string, password: string): Promise<string> {
-  if (apiMode() === 'fixtures') {
-    // Tercera guarda del modo demo: solo aca, con fixtures. Con un backend
-    // configurado este bloque ni se alcanza, asi que una sesion ficticia no
-    // puede pisar una real. Ver lib/demo.ts.
-    //
-    // En demo NO se valida la contrasena, y es deliberado: no hay con que
-    // compararla, y poner una en el codigo seria una credencial falsa que
-    // alguien terminaria reusando. El formato ya lo valida `loginAction` con
-    // zod; lo que se escriba en el campo de email es lo que va a aparecer en
-    // el encabezado de la cuenta, que es justamente lo que se quiere probar.
-    if (demoUiRequested()) return makeDemoToken(email);
+  // El modo demo emite su propia sesion, haya backend o no. Lo que NO hace es
+  // tocar datos del backend: `authedMode` desvia toda peticion con este token.
+  // Asi se puede trabajar la UI de la cuenta mientras el catalogo lo sigue
+  // sirviendo el backend real.
+  //
+  // NO se valida la contrasena, y es deliberado: no hay con que compararla, y
+  // poner una en el codigo seria una credencial falsa que alguien terminaria
+  // reusando. El formato ya lo valida `loginAction` con zod; lo que se escriba
+  // en el campo de email es lo que va a aparecer en el encabezado de la cuenta,
+  // que es justamente lo que se quiere probar.
+  if (demoUiRequested()) return makeDemoToken(email);
 
+  if (apiMode() === 'fixtures') {
+    //
     throw new AsLabApiError(
       ERR.NOT_IMPLEMENTED,
       'No hay API contra la que iniciar sesion: AS Lab esta corriendo con datos de demostracion. Configura AS_LAB_API_URL para entrar con tu cuenta.',
@@ -510,11 +533,11 @@ export async function loginWithPassword(email: string, password: string): Promis
  */
 export const getBalance = cache(
   async (token: string): Promise<{ credits: number | null; plan: string | null }> => {
-    if (apiMode() === 'backend-v1') return getUserCreditsV1(token);
+    if (authedMode(token) === 'backend-v1') return getUserCreditsV1(token);
 
-    // Saldo ficticio para trabajar la UI sin backend. Igual que arriba: solo
-    // fuera de produccion, solo con la bandera puesta, y solo en fixtures,
-    // que es donde cae esta rama.
+    // Saldo ficticio para trabajar la UI. Solo fuera de produccion y solo con
+    // la bandera puesta; `authedMode` ya desvio aca si el token es demo, haya
+    // backend o no.
     //
     // `null` NO servia para esto, y por eso hubo que tocar aca: `null`
     // significa "la API no lo reporta" y el riel lo muestra como "Sin
@@ -556,11 +579,11 @@ export async function getRunHistory(token: string, params: RunHistoryParams = {}
   const page = Math.max(1, Math.trunc(params.page ?? 1));
   const perPage = Math.min(100, Math.max(1, Math.trunc(params.perPage ?? RUNS_PER_PAGE)));
 
-  if (apiMode() === 'backend-v1') {
+  if (authedMode(token) === 'backend-v1') {
     return getBackendRunHistory(token, { page, perPage, q: params.q, status: params.status });
   }
 
-  if (!usingFixtures()) {
+  if (authedMode(token) !== 'fixtures') {
     const search = new URLSearchParams({ page: String(page), per_page: String(perPage) });
     if (params.q?.trim()) search.set('q', params.q.trim());
     if (params.status) search.set('status', params.status);

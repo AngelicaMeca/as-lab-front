@@ -21,21 +21,27 @@ import 'server-only';
    aviso `provisional`, al que se le agrega una linea cuando este modo esta
    encendido (ver `t.provisional.demo`).
 
-   ── LAS TRES GUARDAS, Y POR QUE SON TRES ──────────────────────────────────
+   ── LAS DOS GUARDAS, Y QUE ES LO QUE ACOTAN ───────────────────────────────
 
    Esto fabrica una sesion sin que ninguna API verifique nada. Si llegara a
    encenderse en un entorno real, cualquiera entraria escribiendo un email.
-   Por eso hacen falta las tres a la vez:
+   Por eso hacen falta las dos a la vez:
 
      1. `NODE_ENV !== 'production'` — no se puede encender en un build de
         produccion ni equivocandose. Es la que de verdad protege.
      2. `AS_LAB_DEMO_UI === '1'` — explicita. No se enciende por omision ni
         por el solo hecho de no tener backend.
-     3. Modo fixtures — la decide quien llama. Con un backend real configurado
-        manda el backend, siempre: una sesion ficticia no puede pisar una real.
 
-   La 3 no esta aca sino en `lib/api/server.ts`, porque el modo lo sabe ese
-   modulo y duplicar `apiMode()` es la clase de copia que despues diverge.
+   Hubo una tercera, "solo en modo fixtures", y se saco a proposito: obligaba
+   a elegir entre entrar a la UI y ver el catalogo real, que son dos cosas que
+   no tienen por que estar atadas. El catalogo es publico y no lleva token.
+
+   Lo que la reemplaza es mas preciso y vive en `lib/api/server.ts`: una
+   sesion demo no puede TOCAR datos del backend. `authedMode` desvia toda
+   peticion que lleve un token demo, asi que el saldo es ficticio pero el
+   historial y las compras quedan vacios en vez de inventados. Una sesion
+   ficticia sigue sin poder pisar una real: lo que no haga falta token para
+   leerlo, lo sigue sirviendo el backend.
    ========================================================================= */
 
 /** Saldo que ve la sesion demo, en la unidad cruda de la API (hoy creditos). */
@@ -60,6 +66,33 @@ export const DEMO_PLAN = 'Starter';
 export function demoUiRequested(): boolean {
   if (process.env.NODE_ENV === 'production') return false;
   return process.env.AS_LAB_DEMO_UI === '1';
+}
+
+/**
+ * `true` si el token es uno de los que fabrica `makeDemoToken`.
+ *
+ * Vive aca, al lado de quien lo emite, para que las dos mitades no se
+ * desincronicen: si cambia la forma del token, cambian juntas.
+ *
+ * Se miran las tres marcas y alcanza con una: el header por si algun dia
+ * cambia el payload, y el payload por si cambia el header.
+ */
+export function isDemoToken(token: string): boolean {
+  const [rawHeader, rawPayload, signature] = token.split('.');
+  if (!rawHeader || !rawPayload) return false;
+  if (signature === 'demo') return true;
+
+  const leer = (parte: string): Record<string, unknown> | null => {
+    try {
+      const v: unknown = JSON.parse(Buffer.from(parte, 'base64url').toString('utf8'));
+      return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  if (leer(rawPayload)?.demo === true) return true;
+  return leer(rawHeader)?.alg === 'none';
 }
 
 /**

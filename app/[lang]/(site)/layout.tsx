@@ -110,20 +110,17 @@ export default async function SiteLayout({
   // verificada; lo lee recien en cada scraper. Si alguna vez se quita tambien
   // el badge por scraper, el catalogo pasa a mentir en verde y eso si rompe
   // el principio del catalogo honesto (doc §1.2).
-  const notice =
-    mode === 'fixtures'
-      ? {
-          label: t.provisional.label,
-          // La linea de demo se SUMA al aviso de fixtures en vez de
-          // reemplazarlo: las dos cosas son ciertas a la vez y la segunda
-          // no cancela la primera. Sin esto, el riel muestra un saldo con
-          // un cartel que solo habla del catalogo y los precios, y el
-          // saldo pasa por real.
-          body: demoUiRequested()
-            ? `${t.provisional.body} ${t.provisional.demo}`
-            : t.provisional.body,
-        }
-      : null;
+  // Mismo criterio que la zona app: catalogo ficticio y sesion ficticia son
+  // dos cosas independientes, y el aviso suma solo las que aplican. Con
+  // backend real el catalogo de aca es de verdad aunque la sesion sea demo.
+  const avisos = [
+    mode === 'fixtures' ? t.provisional.body : null,
+    demoUiRequested() ? t.provisional.demo : null,
+  ].filter(Boolean);
+
+  const notice = avisos.length
+    ? { label: t.provisional.label, body: avisos.join(' ') }
+    : null;
 
   return (
      /* data-zone="public" cambia las variables de superficie a la paleta oscura

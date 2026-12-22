@@ -79,20 +79,20 @@ export default async function AppZoneLayout({
     console.error(`[app] no se pudo leer el saldo de la sesion (${code})`);
   }
 
-  const notice =
-    mode === 'fixtures'
-      ? {
-          label: t.provisional.label,
-          // La linea de demo se SUMA al aviso de fixtures en vez de
-          // reemplazarlo: las dos cosas son ciertas a la vez y la segunda
-          // no cancela la primera. Sin esto, el riel muestra un saldo con
-          // un cartel que solo habla del catalogo y los precios, y el
-          // saldo pasa por real.
-          body: demoUiRequested()
-            ? `${t.provisional.body} ${t.provisional.demo}`
-            : t.provisional.body,
-        }
-      : null;
+  // Hay DOS cosas que pueden ser ficticias y son independientes: los datos del
+  // catalogo (fixtures) y la sesion con su saldo (modo demo). Con backend real
+  // el catalogo es de verdad y la sesion puede no serlo, asi que el aviso se
+  // arma sumando solo las partes que de hecho aplican. Si se mostrara el aviso
+  // de fixtures con backend real diria algo falso sobre el catalogo; si no se
+  // mostrara nada con sesion demo, el saldo ficticio pasaria por real.
+  const avisos = [
+    mode === 'fixtures' ? t.provisional.body : null,
+    demoUiRequested() ? t.provisional.demo : null,
+  ].filter(Boolean);
+
+  const notice = avisos.length
+    ? { label: t.provisional.label, body: avisos.join(' ') }
+    : null;
 
   // Los textos del riel se arman aca, acotados: el shell es cliente y todo lo
   // que recibe se serializa en el HTML de cada pantalla. Ver ShellCopy.
