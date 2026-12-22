@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { usingFixtures } from '@/lib/api/server';
+import { demoUiRequested } from '@/lib/demo';
 import { getSessionStatus } from '@/lib/auth/session';
 import { ButtonLink, Callout, CalloutIcon } from '@/components/ui/primitives';
 import { GradientText, OrbField } from '@/components/brand/brand';
@@ -50,7 +51,12 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
   if (status.state === 'active') redirect(`/${lang}/app/scrapers`);
 
   const t = getDictionary(lang as Locale);
-  const fixtures = usingFixtures();
+  // "No hay API contra la que entrar" deja de ser cierto con el modo demo
+  // encendido: ahi `loginWithPassword` devuelve un token ficticio y la sesion
+  // se abre. Si no se descontara, el formulario quedaba deshabilitado y con un
+  // aviso rojo que contradecia a la pantalla misma. Que la sesion es ficticia
+  // ya lo dice el aviso `provisional` del layout, que trae su linea de demo.
+  const fixtures = usingFixtures() && !demoUiRequested();
   // Hay cookie pero vencida: a esta pantalla no llego por gusto, la echaron.
   const expired = status.state === 'expired';
 

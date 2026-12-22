@@ -5,6 +5,7 @@ import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { apiMode, getBalance } from '@/lib/api/server';
 import { AsLabApiError, ERR } from '@/lib/contract/errors';
 import { getSessionStatus } from '@/lib/auth/session';
+import { demoUiRequested } from '@/lib/demo';
 import { Footer, Navbar, type NavSession } from '@/components/site/chrome';
 
 export function generateStaticParams() {
@@ -111,7 +112,17 @@ export default async function SiteLayout({
   // el principio del catalogo honesto (doc §1.2).
   const notice =
     mode === 'fixtures'
-      ? { label: t.provisional.label, body: t.provisional.body }
+      ? {
+          label: t.provisional.label,
+          // La linea de demo se SUMA al aviso de fixtures en vez de
+          // reemplazarlo: las dos cosas son ciertas a la vez y la segunda
+          // no cancela la primera. Sin esto, el riel muestra un saldo con
+          // un cartel que solo habla del catalogo y los precios, y el
+          // saldo pasa por real.
+          body: demoUiRequested()
+            ? `${t.provisional.body} ${t.provisional.demo}`
+            : t.provisional.body,
+        }
       : null;
 
   return (

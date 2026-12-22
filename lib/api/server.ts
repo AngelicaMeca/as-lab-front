@@ -28,6 +28,7 @@ import {
   type RunStatus,
 } from '@/lib/contract/runs';
 import { AsLabApiError, apiErrorSchema, ERR } from '@/lib/contract/errors';
+import { DEMO_CREDITS, DEMO_PLAN, demoUiRequested, makeDemoToken } from '@/lib/demo';
 import {
   purchaseListSchema,
   PURCHASES_PER_PAGE,
@@ -464,6 +465,17 @@ export async function createRun(payload: CreateRun): Promise<Run> {
  */
 export async function loginWithPassword(email: string, password: string): Promise<string> {
   if (apiMode() === 'fixtures') {
+    // Tercera guarda del modo demo: solo aca, con fixtures. Con un backend
+    // configurado este bloque ni se alcanza, asi que una sesion ficticia no
+    // puede pisar una real. Ver lib/demo.ts.
+    //
+    // En demo NO se valida la contrasena, y es deliberado: no hay con que
+    // compararla, y poner una en el codigo seria una credencial falsa que
+    // alguien terminaria reusando. El formato ya lo valida `loginAction` con
+    // zod; lo que se escriba en el campo de email es lo que va a aparecer en
+    // el encabezado de la cuenta, que es justamente lo que se quiere probar.
+    if (demoUiRequested()) return makeDemoToken(email);
+
     throw new AsLabApiError(
       ERR.NOT_IMPLEMENTED,
       'No hay API contra la que iniciar sesion: AS Lab esta corriendo con datos de demostracion. Configura AS_LAB_API_URL para entrar con tu cuenta.',
@@ -499,6 +511,17 @@ export async function loginWithPassword(email: string, password: string): Promis
 export const getBalance = cache(
   async (token: string): Promise<{ credits: number | null; plan: string | null }> => {
     if (apiMode() === 'backend-v1') return getUserCreditsV1(token);
+
+    // Saldo ficticio para trabajar la UI sin backend. Igual que arriba: solo
+    // fuera de produccion, solo con la bandera puesta, y solo en fixtures,
+    // que es donde cae esta rama.
+    //
+    // `null` NO servia para esto, y por eso hubo que tocar aca: `null`
+    // significa "la API no lo reporta" y el riel lo muestra como "Sin
+    // informar". Es la respuesta correcta sin backend, pero deja la pantalla
+    // sin el caso que se quiere mirar.
+    if (demoUiRequested()) return { credits: DEMO_CREDITS, plan: DEMO_PLAN };
+
     return { credits: null, plan: null };
   },
 );
