@@ -85,14 +85,18 @@ export function Navbar({
 
                 `aria-hidden` y `alt=""`: es decorativa, el nombre lo dice el
                 texto de al lado. Anunciarla seria decir "AUTOScraping" dos
-                veces a un lector de pantalla. */}
+                veces a un lector de pantalla.
+
+                `h-11` y no menos: el isotipo es una grilla de medio centenar
+                de celdas y, medido, por debajo de 44px de alto se funden en
+                manchas. Aca entra holgado, el navbar tiene ancho de sobra. */}
             <Image
               src="/logo.png"
               alt=""
               width={389}
               height={194}
               priority
-              className="h-7 w-auto"
+              className="h-11 w-auto"
               aria-hidden
             />
             <span className="text-base font-bold leading-none sm:text-lg">

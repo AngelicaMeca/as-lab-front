@@ -298,17 +298,25 @@ function Rail({
       {/* Marca. Igual que el navbar publico: el logo dice AUTOScraping y "Lab"
           va como sufijo, porque AS Lab es un producto DENTRO de AUTOScraping y
           no una marca aparte. */}
-      <div className="flex items-center justify-between p-6">
-        <Link href={`/${lang}`} className="flex items-center gap-2 text-white">
+      <div className="flex items-start justify-between p-6">
+        {/* Apilado, no en linea. El isotipo es una grilla en perspectiva de
+            medio centenar de celdas: medido, a 28px de alto las celdas caen
+            por debajo del pixel y se funden en manchas, y recien a 44 se
+            distingue la grilla. A 44 el logo mide 88px de ancho y el bloque
+            de marca tiene 174 utiles (riel de 224 menos `p-6` a los lados),
+            asi que el nombre al lado ya no entra: baja abajo.
+
+            `items-start` en el contenedor para que el boton de cerrar quede
+            arriba, a la altura del logo, y no centrado contra dos lineas. */}
+        <Link href={`/${lang}`} className="flex flex-col items-start gap-2 text-white">
           {/* El mismo logo que el navbar publico (public/logo.png), no el
               matraz: AS Lab es un producto DENTRO de AUTOScraping, y dos
               simbolos distintos para la misma marca la parten en dos.
-              `h-7 w-auto` es la medida del landing.
 
               `aria-hidden` y `alt=""`: es decorativa, el nombre lo dice el
               texto de al lado. Anunciarla seria decir "AUTOScraping" dos
               veces a un lector de pantalla. */}
-          <Image src="/logo.png" alt="" width={389} height={194} className="h-7 w-auto" aria-hidden />
+          <Image src="/logo.png" alt="" width={389} height={194} className="h-11 w-auto" aria-hidden />
           <span className="text-base font-bold leading-none">
             AUTOScraping
             <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold uppercase tracking-wide">
@@ -553,9 +561,11 @@ function MobileHeader({
   return (
     <header className="app-header-surface relative z-10 flex items-center justify-between px-4 py-3 text-white md:hidden">
       <Link href={`/${lang}`} className="flex items-center gap-2">
-        {/* Mismo logo que el riel. `h-6` y no `h-7`: el texto de al lado es
-            `text-sm`, asi que el logo baja con el. */}
-        <Image src="/logo.png" alt="" width={389} height={194} className="h-6 w-auto" aria-hidden />
+        {/* Mismo alto que el riel, por el mismo motivo: mas chico, la grilla
+            del isotipo no se lee. Aca si queda en linea con el nombre: el
+            header movil tiene el ancho completo de la pantalla, no los 174px
+            del riel. */}
+        <Image src="/logo.png" alt="" width={389} height={194} className="h-11 w-auto" aria-hidden />
         <span className="text-sm font-bold leading-none">
           AUTOScraping
           <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 align-middle text-[0.6rem] font-semibold uppercase tracking-wide">
