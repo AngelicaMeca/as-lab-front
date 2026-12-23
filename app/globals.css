@@ -344,47 +344,43 @@
       var(--color-brand-violet-deep),
       var(--color-brand-navy-soft)
     );
-    /* Tarjeta de saldo: aurora clara, el patron elegido sobre la referencia
-       de tarjetas iridiscentes.
+    /* Tarjeta de saldo: rayos iridiscentes, calcados de la referencia de
+       tarjetas holograficas que trajo quien pidio esto.
 
-       Son manchas de color difuminadas que se funden entre si, no bandas:
-       cada `radial-gradient` se desvanece a `transparent` antes del borde,
-       asi que lo que se ve son los solapes. El orden es el de pintado —la
-       primera arriba—, y la capa plana del final es la que tine los huecos
-       que ninguna mancha alcanza.
+       Es UN `repeating-conic-gradient` y cada pieza de su declaracion hace
+       falta:
 
-       Esta tarjeta es la unica pieza CLARA de una zona oscura, y por eso su
-       texto va en navy y no en blanco (ver page.tsx). Con las manchas al 25%
-       de blanco, el navy da 7,16:1 en el punto mas desfavorable y 14,17:1
-       sobre el cian: sobra margen, que es justo lo que no habia en la version
-       oscura. Aclarar las manchas solo sube ese numero; oscurecerlas lo baja,
-       y por debajo de 4,5:1 el texto chico deja de cumplir. */
-    --app-gradient-credits:
-      radial-gradient(
-        58% 78% at 10% 16%,
-        color-mix(in oklab, var(--color-brand-pink) 75%, white) 0%,
-        transparent 68%
-      ),
-      radial-gradient(
-        56% 74% at 80% 20%,
-        color-mix(in oklab, var(--color-brand-cyan) 75%, white) 0%,
-        transparent 68%
-      ),
-      radial-gradient(
-        62% 82% at 44% 90%,
-        color-mix(in oklab, var(--color-brand-indigo) 75%, white) 0%,
-        transparent 70%
-      ),
-      radial-gradient(
-        46% 64% at 94% 84%,
-        color-mix(in oklab, var(--color-brand-pink) 75%, white) 0%,
-        transparent 66%
-      ),
-      linear-gradient(
-        135deg,
-        color-mix(in oklab, var(--color-brand-violet) 45%, white) 0%,
-        color-mix(in oklab, var(--color-brand-cyan) 40%, white) 100%
-      );
+         - `at 95% 110%` pone el vertice del abanico FUERA de la tarjeta,
+           abajo a la derecha. Por eso se ven rayos que se abren y no una
+           rueda de color: de la rueda solo entra en cuadro un sector.
+         - `repeating-` con el ciclo cerrado a 138,5deg hace que la serie de
+           colores entre unas dos veces y media en el cuadro. Con una sola
+           pasada quedaba un degradado liso; son las repeticiones las que
+           dibujan las franjas.
+         - el salto de ambar a cian al final del ciclo pasa por los verdes al
+           interpolar, y de ahi sale la franja menta de la referencia sin
+           tener que inventar un verde en la paleta.
+
+       Medido sobre la referencia: claridad 0,88 y saturacion 0,23, o sea
+       pastel luminoso. De ahi el `42%, white` de cada parada; a mas color la
+       tarjeta se aleja del modelo. El texto va en navy y sobre estas paradas
+       da 11,10:1 en el punto mas desfavorable, dos veces y media el minimo,
+       asi que aca el contraste no es lo que limita: el limite es el parecido.
+
+       El `--color-brand-amber` de la franja calida es el de MARCA (#fbcb67),
+       no el ambar de estado (`--color-health-degraded`): son dos amarillos
+       distintos y este no significa "atencion". */
+    --app-gradient-credits: repeating-conic-gradient(
+      from 150deg at 95% 110%,
+      color-mix(in oklab, var(--color-brand-cyan) 42%, white) 0deg,
+      color-mix(in oklab, var(--color-brand-indigo) 42%, white) 18deg,
+      color-mix(in oklab, var(--color-brand-violet) 42%, white) 36deg,
+      color-mix(in oklab, var(--color-brand-pink) 42%, white) 55deg,
+      color-mix(in oklab, var(--color-brand-pink) 25%, white) 75deg,
+      color-mix(in oklab, var(--color-brand-amber) 42%, white) 91deg,
+      color-mix(in oklab, var(--color-brand-cyan) 27%, white) 108deg,
+      color-mix(in oklab, var(--color-brand-cyan) 42%, white) 138.5deg
+    );
     --app-gradient-avatar: linear-gradient(
       to bottom right,
       var(--color-brand-violet),

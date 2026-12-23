@@ -124,8 +124,8 @@ async function loadRecent(token: string): Promise<RunList | null> {
  * sobrio. Los circulos son decorativos: aria-hidden y pointer-events-none,
  * o le robarian el click a la tarjeta.
  *
- * El acabado es una aurora clara, iridiscente, y vive en
- * `--app-gradient-credits` (globals.css).
+ * El acabado son rayos iridiscentes, calcados de una referencia de tarjetas
+ * holograficas, y viven en `--app-gradient-credits` (globals.css).
  *
  * Es la unica pieza CLARA de una zona oscura, asi que su texto va en NAVY y
  * no en blanco: sobre estas manchas el blanco daria menos de 2:1 y el saldo
