@@ -69,7 +69,19 @@
   --color-health-unknown-ink: #4b5563;
 
   /* ── Tipografia ──────────────────────────────────────────────────────── */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+
+  /* Numeros: precios, saldos, creditos, cuentas. Tailwind 4 genera la utilidad
+     `font-numeric` sola a partir de este token, igual que `font-sans`.
+
+     La division con `--font-mono` no es de gusto, es de significado: un numero
+     es una CANTIDAD y se compara con otra, asi que quiere cifras tabulares y un
+     cero sin adornos; un ID de corrida o un dominio es un IDENTIFICADOR que
+     alguien copia o tipea, y ahi el cero punteado de la mono es lo que lo
+     salva de confundirse con una O. En el codigo la frontera es `tabular-nums`:
+     donde esta, el texto es numero y va en `font-numeric`. */
+  --font-numeric: var(--font-chivo), ui-sans-serif, system-ui, sans-serif;
+
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   /* Display. Solo para el acento del titular del hero, en cursiva: no es una
      familia de texto y no tiene bold propio (ver app/layout.tsx). El fallback
@@ -191,10 +203,10 @@
        zona esta y cada zona dice como se ve un error.
        El icono tiene su propio token porque WCAG 1.4.11 le pide 3:1 como
        grafico informativo, y el rojo de estado no lo alcanza sobre navy. */
-    --callout-warning-bg: color-mix(in oklab, var(--color-health-degraded) 10%, transparent);
-    --callout-warning-border: color-mix(in oklab, var(--color-health-degraded) 35%, transparent);
-    --callout-warning-icon: var(--color-health-degraded);
-    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 10%, transparent);
+    --callout-warning-bg: color-mix(in oklab, var(--color-brand-pink) 14%, transparent);
+    --callout-warning-border: color-mix(in oklab, var(--color-brand-pink) 35%, transparent);
+    --callout-warning-icon: var(--color-brand-pink);
+    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 14%, transparent);
     --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 35%, transparent);
     --callout-danger-icon: var(--color-health-broken);
   }
@@ -220,10 +232,10 @@
     /* Sobre navy hace falta mas tinte, mas borde, y un icono mas claro: el
        rojo de estado puro queda cerca de 2,5:1 contra esta superficie y el
        aviso de error terminaba siendo la senal mas debil de la pantalla. */
-    --callout-warning-bg: color-mix(in oklab, var(--color-health-degraded) 22%, transparent);
-    --callout-warning-border: color-mix(in oklab, var(--color-health-degraded) 60%, transparent);
-    --callout-warning-icon: color-mix(in oklab, var(--color-health-degraded) 45%, white);
-    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 22%, transparent);
+    --callout-warning-bg: color-mix(in oklab, var(--color-brand-pink) 26%, transparent);
+    --callout-warning-border: color-mix(in oklab, var(--color-brand-pink) 60%, transparent);
+    --callout-warning-icon: color-mix(in oklab, var(--color-brand-pink) 45%, white);
+    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 26%, transparent);
     --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 60%, transparent);
     --callout-danger-icon: color-mix(in oklab, var(--color-health-broken) 40%, white);
 
@@ -368,10 +380,10 @@
     --color-health-unknown-ink: #cbd5e1;
 
     /* Avisos, con mas tinte y mas borde porque el fondo ya es oscuro. */
-    --callout-warning-bg: color-mix(in oklab, var(--color-health-degraded) 22%, transparent);
-    --callout-warning-border: color-mix(in oklab, var(--color-health-degraded) 60%, transparent);
-    --callout-warning-icon: color-mix(in oklab, var(--color-health-degraded) 45%, white);
-    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 22%, transparent);
+    --callout-warning-bg: color-mix(in oklab, var(--color-brand-pink) 26%, transparent);
+    --callout-warning-border: color-mix(in oklab, var(--color-brand-pink) 60%, transparent);
+    --callout-warning-icon: color-mix(in oklab, var(--color-brand-pink) 45%, white);
+    --callout-danger-bg: color-mix(in oklab, var(--color-health-broken) 26%, transparent);
     --callout-danger-border: color-mix(in oklab, var(--color-health-broken) 60%, transparent);
     --callout-danger-icon: color-mix(in oklab, var(--color-health-broken) 40%, white);
 
@@ -403,9 +415,16 @@
          - Es el punto mas luminoso de la paleta. Con el nucleo ambar, el
            texto `--text-muted` sobre el punto mas brillante da 4,01:1 y
            falla WCAG 1.4.3; con el nucleo rosa da 5,30:1.
-         - En la zona app el ambar es ESTADO (`--color-health-degraded`, el
-           aviso de modo provisorio). Un bloom ambar de fondo permanente le
-           come el significado al badge "degradado" (RNF-USA-02). */
+         - En la zona app el ambar es ESTADO (`--color-health-degraded`): el
+           badge "con observaciones" de un scraper, el "pendiente" de una
+           compra, el "parcial" de una corrida. Un bloom ambar de fondo
+           permanente le come el significado a esos badges (RNF-USA-02).
+
+       Los AVISOS ya no son ambar: pasaron a `--color-brand-pink` a pedido.
+       Eso los acerca al rojo de error —medido, dE 12,6 contra los 18,7 que
+       daba el ambar— y los pone en el mismo tono que este bloom, aunque a
+       dE 29,2, que todavia separa. Si un aviso rosa se pierde sobre el
+       fondo, subir `--callout-warning-bg` antes que cambiar el bloom. */
     /* ── Material de las cards ────────────────────────────────────────
        La receta del vidrio vive en UN solo lugar (ver `.surface-card`).
        Lo que cambia por zona son estos tokens, no el bloque de sombras:

@@ -133,7 +133,7 @@ export default async function SiteLayout({
           pasar por completa, igual. Desaparece solo cuando la API cumpla el
           contrato del §10.2 (AS_LAB_API_MODE=v2). */}
       {notice && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-health-degraded/30 bg-health-degraded/15 backdrop-blur-sm">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-pink/30 bg-brand-pink/15 backdrop-blur-sm">
           <div className="mx-auto flex max-w-7xl items-start gap-2.5 px-6 py-2.5 text-xs text-white">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--callout-warning-icon)]" aria-hidden />
             <p>

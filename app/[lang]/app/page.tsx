@@ -147,7 +147,7 @@ function CreditsCard({ t, lang, credits }: { t: Dictionaryish; lang: Locale; cre
               <>
                 {/* Mono y tabular: el hilo de AUTOScraping le da JetBrains Mono
                     a todo lo que es dato, y este es EL dato de la tarjeta. */}
-                <span className="font-mono tabular-nums">{formatInt(credits, lang)}</span>
+                <span className="font-numeric tabular-nums">{formatInt(credits, lang)}</span>
                 <span className="text-sm font-semibold text-white">{t.units.credits}</span>
               </>
             )}

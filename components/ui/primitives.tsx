@@ -165,14 +165,25 @@ export function Callout({
   children: React.ReactNode;
   className?: string;
 }) {
+  /* Sin borde, a pedido: el aviso se apoya solo en el tinte de fondo.
+   *
+   * Lo que sostiene RNF-USA-02 —que el color no sea el unico portador— no era
+   * el borde sino el ICONO y el texto, que siguen intactos: un lector de
+   * pantalla nunca vio ese borde, y quien no distingue el tinte igual lee
+   * "Este scraper se puede ejecutar, pero nadie verifico...". El borde era
+   * enfasis, no informacion.
+   *
+   * El tinte sube de 10% a 14% sobre claro y de 22% a 26% sobre oscuro (ver
+   * globals.css): sin el borde que lo encuadraba, el fondo tiene que separar
+   * el aviso del papel por si solo. */
   const tones = {
-    info: 'border-[var(--surface-border)] bg-[var(--surface-sunken)] text-[var(--text)]',
-    warning: 'border-[var(--callout-warning-border)] bg-[var(--callout-warning-bg)] text-[var(--text-strong)]',
-    danger: 'border-[var(--callout-danger-border)] bg-[var(--callout-danger-bg)] text-[var(--text-strong)]',
+    info: 'bg-[var(--surface-sunken)] text-[var(--text)]',
+    warning: 'bg-[var(--callout-warning-bg)] text-[var(--text-strong)]',
+    danger: 'bg-[var(--callout-danger-bg)] text-[var(--text-strong)]',
   } as const;
 
   return (
-    <div className={cn('flex gap-2.5 rounded-xl border px-3.5 py-3 text-sm', tones[tone], className)}>
+    <div className={cn('flex gap-2.5 rounded-xl px-3.5 py-3 text-sm', tones[tone], className)}>
       {children}
     </div>
   );

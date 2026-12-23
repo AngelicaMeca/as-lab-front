@@ -107,9 +107,9 @@ export function CompanyGrid({
           * como "todo sano". El numero no necesita viñeta.
           */}
         <p className="mt-3 flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-          <span className="font-mono tabular-nums">{totalScrapers}</span>
+          <span className="font-numeric tabular-nums">{totalScrapers}</span>
           {t.companies.counter}
-          <span className="font-mono tabular-nums">{companies.length}</span>
+          <span className="font-numeric tabular-nums">{companies.length}</span>
           {t.companies.counterSites}
         </p>
       </header>
@@ -199,10 +199,10 @@ export function CompanyGrid({
               <>
                 <Button type="button" variant="outline" onClick={() => setShown((n) => n + BATCH)} className="gap-2 font-semibold">
                   {t.companies.loadMore}
-                  <span className="font-mono tabular-nums text-[var(--text-muted)]">+{Math.min(BATCH, remaining)}</span>
+                  <span className="font-numeric tabular-nums text-[var(--text-muted)]">+{Math.min(BATCH, remaining)}</span>
                 </Button>
                 <p className="text-sm text-[var(--text-muted)]">
-                  <span className="font-mono tabular-nums">{visible.length}</span> / {filtered.length}
+                  <span className="font-numeric tabular-nums">{visible.length}</span> / {filtered.length}
                 </p>
               </>
             ) : (
@@ -334,7 +334,7 @@ function CompanyCard({
 
         <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--text-strong)]">
           <ClipboardList className="h-5 w-5 shrink-0 text-[var(--app-amber)]" aria-hidden />
-          <span className="font-mono tabular-nums">{company.scraper_count}</span>
+          <span className="font-numeric tabular-nums">{company.scraper_count}</span>
           {plural}
         </span>
       </div>

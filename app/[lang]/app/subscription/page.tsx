@@ -107,7 +107,7 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ l
               <span className="text-xl font-bold text-[var(--text-muted)]">{t.app.creditsUnknown}</span>
             ) : (
               <>
-                <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--text-strong)]">
+                <span className="font-numeric text-2xl font-extrabold tabular-nums text-[var(--text-strong)]">
                   {formatInt(balance.credits, lang as Locale)}
                 </span>
                 <span className="text-sm font-semibold text-[var(--text-muted)]">{t.units.credits}</span>
@@ -172,7 +172,7 @@ function PackCard({ pack, t, lang }: { pack: CreditPack; t: Dictionary; lang: Lo
       </div>
 
       <p className="flex items-baseline gap-2">
-        <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--text-strong)]">
+        <span className="font-numeric text-2xl font-extrabold tabular-nums text-[var(--text-strong)]">
           {formatInt(pack.credits, lang)}
         </span>
         <span className="text-sm font-medium text-[var(--text-muted)]">{t.subscription.packCredits}</span>
@@ -181,7 +181,7 @@ function PackCard({ pack, t, lang }: { pack: CreditPack; t: Dictionary; lang: Lo
       <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
         {pack.price !== null && (
           /* Sin simbolo de moneda: la API no la manda. Ver billing.ts. */
-          <span className="font-mono tabular-nums">{formatInt(pack.price, lang)}</span>
+          <span className="font-numeric tabular-nums">{formatInt(pack.price, lang)}</span>
         )}
         {pack.duration_days !== null && <Badge>{pack.duration_days} d</Badge>}
       </div>

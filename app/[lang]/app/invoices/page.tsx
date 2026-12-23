@@ -119,7 +119,7 @@ export default async function InvoicesPage({
                       {p.credits === null ? (
                         <Missing t={t} />
                       ) : (
-                        <span className="font-mono tabular-nums">{formatInt(p.credits, lang as Locale)}</span>
+                        <span className="font-numeric tabular-nums">{formatInt(p.credits, lang as Locale)}</span>
                       )}
                     </Td>
                     {/* Sin simbolo de moneda: la v1 no la manda. Ver billing.ts. */}
@@ -127,7 +127,7 @@ export default async function InvoicesPage({
                       {p.amount === null ? (
                         <Missing t={t} />
                       ) : (
-                        <span className="font-mono tabular-nums">{formatInt(p.amount, lang as Locale)}</span>
+                        <span className="font-numeric tabular-nums">{formatInt(p.amount, lang as Locale)}</span>
                       )}
                     </Td>
                     <Td>
@@ -236,7 +236,7 @@ function Header({ t, total, lang, pages }: { t: Dictionary; total: number | null
           <p className="text-[10px] font-medium uppercase tracking-widest text-[var(--text-muted)]">
             {pages > 1 ? t.invoices.pageLabel : t.invoices.totalLabel}
           </p>
-          <p className="font-mono text-2xl font-extrabold tabular-nums text-[var(--app-violet-ink)]">
+          <p className="font-numeric text-2xl font-extrabold tabular-nums text-[var(--app-violet-ink)]">
             {formatInt(total, lang)}
           </p>
           <p className="text-xs text-[var(--text-muted)]">{t.units.credits}</p>

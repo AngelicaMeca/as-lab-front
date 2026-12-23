@@ -208,7 +208,7 @@ export function Navbar({
                      queda al lado. Callarlo dejaria a alguien clickeando una
                      pantalla muerta: el `exp` del token todavia esta en el
                      futuro, asi que por el token el front no se enteraria. */
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-health-degraded/40 bg-health-degraded/15 px-3 py-1 text-xs font-medium text-white">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-pink/40 bg-brand-pink/15 px-3 py-1 text-xs font-medium text-white">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--callout-warning-icon)]" aria-hidden />
                     {t.session.expired}
                   </span>

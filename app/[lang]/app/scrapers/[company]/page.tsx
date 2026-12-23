@@ -101,7 +101,7 @@ export default async function AppCompanyPage({
               <Badge key={c}>{c}</Badge>
             ))}
             <span className="text-sm text-[var(--text-muted)]">
-              <span className="font-mono tabular-nums">{company.scraper_count}</span>{' '}
+              <span className="font-numeric tabular-nums">{company.scraper_count}</span>{' '}
               {company.scraper_count === 1 ? t.companies.scraperOne : t.companies.scraperMany}
             </span>
           </div>

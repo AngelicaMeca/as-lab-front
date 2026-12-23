@@ -119,7 +119,7 @@ export default async function AppScraperDetailPage({
             {/* Precio por 1.000 registros en la unidad de la API, no por
                 registro como Crawlos. Regla 3 / doc §12.3. */}
             <span className="inline-flex items-baseline gap-1.5 rounded-full bg-[var(--app-amber)] px-3 py-1.5 text-sm font-medium text-[var(--app-ink-on-amber)]">
-              <span className="font-mono tabular-nums">
+              <span className="font-numeric tabular-nums">
                 {formatPrice(scraper.price_per_1k_records, scraper.price_unit, t.units.credits)}
               </span>
               <span className="text-xs">{t.catalog.card.per1k}</span>
