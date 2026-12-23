@@ -340,12 +340,55 @@
       var(--color-brand-violet-deep),
       var(--color-brand-navy-soft)
     );
-    --app-gradient-credits: linear-gradient(
-      to bottom right,
-      var(--color-brand-violet-deep),
-      var(--color-brand-navy-soft) 60%,
-      var(--color-brand-navy)
-    );
+    /* Tarjeta de saldo: acabado holografico, como una tarjeta fisica
+       iridiscente. Son DOS capas y el orden importa —en CSS la primera se
+       pinta ENCIMA—:
+
+         1. el destello, una banda diagonal clara que cruza la tarjeta y es
+            lo que la lee como lamina holografica y no como degradado;
+         2. la iridiscencia, el recorrido rosa -> violeta -> indigo. Es la
+            barra firma de la marca, la misma que el fondo Heatwave, leida
+            como reflejo.
+
+       El color VUELVE sobre si mismo —rosa, violeta, indigo, y otra vez
+       los tres— porque eso es lo que separa una lamina holografica de un
+       degradado: un degradado va de A a B, un holograma repite la serie.
+       Con una sola pasada la tarjeta quedaba linda y plana.
+
+       POR QUE EL `65%, black` DE CADA PARADA, que es lo que no hay que
+       sacar: el saldo y su ayuda van en blanco, y el blanco NO llega a
+       4,5:1 sobre ninguno de estos colores puros —rosa da 3,57:1, violeta
+       3,78:1, indigo 3,81:1—. Bajados un 35% hacia el negro, y medidos con
+       el destello mas fuerte y un circulo decorativo encima, el punto mas
+       claro de la tarjeta queda en 4,91:1. A 28% daba 4,41:1 y no pasaba.
+       El margen sobre 4,5 es a proposito: la cuenta esta hecha mezclando
+       en sRGB y el navegador mezcla en oklab, que conserva mas luminosidad,
+       asi que el valor real sale un poco mas claro que el calculado.
+
+       Subir cualquiera de las tres cosas —la pureza del color, el 10% del
+       destello o el 6% de los circulos en page.tsx— vuelve a romper el
+       minimo. El ambar de marca quedo afuera: es tan luminoso que el
+       blanco le da 1,52:1 y haria falta hundirlo al 45% para salvarlo,
+       momento en el que ya no se lee como ambar. */
+    --app-gradient-credits:
+      linear-gradient(
+        115deg,
+        transparent 14%,
+        color-mix(in oklab, white 12%, transparent) 30%,
+        transparent 46%,
+        color-mix(in oklab, white 8%, transparent) 64%,
+        transparent 78%
+      ),
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--color-brand-pink) 65%, black) 0%,
+        color-mix(in oklab, var(--color-brand-violet) 65%, black) 16%,
+        color-mix(in oklab, var(--color-brand-indigo) 65%, black) 32%,
+        color-mix(in oklab, var(--color-brand-pink) 65%, black) 48%,
+        color-mix(in oklab, var(--color-brand-violet) 65%, black) 64%,
+        color-mix(in oklab, var(--color-brand-indigo) 65%, black) 80%,
+        var(--color-brand-navy-soft) 100%
+      );
     --app-gradient-avatar: linear-gradient(
       to bottom right,
       var(--color-brand-violet),
@@ -702,9 +745,15 @@
     --focus-ring: #ffffff;
   }
 
-  /* Tarjeta de saldo: el gradiente de tres paradas de la seccion 9. */
+  /* Tarjeta de saldo. El canto claro de arriba y la sombra de abajo son lo
+     que la despega del panel y la hace leer como un objeto fisico; sin eso
+     el holografico parece un rectangulo pintado. */
   .app-credits-surface {
     background-image: var(--app-gradient-credits);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, white 38%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, white 12%, transparent),
+      0 18px 40px color-mix(in oklab, black 45%, transparent);
   }
 
   /* Avatar del panel de cuenta. */

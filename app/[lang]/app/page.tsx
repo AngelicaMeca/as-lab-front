@@ -123,14 +123,23 @@ async function loadRecent(token: string): Promise<RunList | null> {
  * decide si una corrida se puede lanzar. Todo lo demas de esta zona queda
  * sobrio. Los circulos son decorativos: aria-hidden y pointer-events-none,
  * o le robarian el click a la tarjeta.
+ *
+ * El acabado es holografico, de tarjeta fisica iridiscente. Lo que lo
+ * sostiene vive en `--app-gradient-credits` (globals.css), junto con la
+ * cuenta de contraste que ata la pureza del color, el destello y la opacidad
+ * de estos dos circulos: los tres se suman sobre el mismo punto, asi que
+ * tocar uno solo, sin mirar los otros, deja el texto por debajo del minimo.
  */
 function CreditsCard({ t, lang, credits }: { t: Dictionaryish; lang: Locale; credits: number | null }) {
   const unknown = credits === null;
 
   return (
     <section className="app-credits-surface relative overflow-hidden rounded-2xl p-6 text-white shadow-lg">
-      <span aria-hidden className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/10" />
-      <span aria-hidden className="pointer-events-none absolute -bottom-6 -left-6 h-32 w-32 rounded-full bg-white/10" />
+      {/* Circulos decorativos. Al 6% y NO al 10%: se apilan sobre el punto mas
+          claro del holografico y, al 10%, el texto chico de la tarjeta caia a
+          3,9:1. Ver la nota de `--app-gradient-credits` en globals.css. */}
+      <span aria-hidden className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/[0.06]" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-6 -left-6 h-32 w-32 rounded-full bg-white/[0.06]" />
 
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -145,8 +154,8 @@ function CreditsCard({ t, lang, credits }: { t: Dictionaryish; lang: Locale; cre
               <span className="text-xl font-bold text-white">{t.app.creditsUnknown}</span>
             ) : (
               <>
-                {/* Mono y tabular: el hilo de AUTOScraping le da JetBrains Mono
-                    a todo lo que es dato, y este es EL dato de la tarjeta. */}
+                {/* Chivo y tabular: la familia de los numeros, y este es EL
+                    numero de la tarjeta. */}
                 <span className="font-numeric tabular-nums">{formatInt(credits, lang)}</span>
                 <span className="text-sm font-semibold text-white">{t.units.credits}</span>
               </>
