@@ -33,6 +33,10 @@
   --color-brand-navy: #0a0e2a;
   --color-brand-navy-soft: #1a1840;
   --color-brand-indigo: #4a7cf7;
+  /* Cian. Entra a pedido para la tarjeta de saldo y por ahora vive solo ahi:
+     no es todavia un color del sistema. Si aparece en una segunda pieza, hay
+     que decidir que significa antes de repetirlo. */
+  --color-brand-cyan: #67e8f9;
 
   /* ── Violeta como TINTA ─────────────────────────────────────────────────
      El violeta de marca es un color de relleno, no de texto: #9d62fa sobre
@@ -340,54 +344,46 @@
       var(--color-brand-violet-deep),
       var(--color-brand-navy-soft)
     );
-    /* Tarjeta de saldo: acabado holografico, como una tarjeta fisica
-       iridiscente. Son DOS capas y el orden importa —en CSS la primera se
-       pinta ENCIMA—:
+    /* Tarjeta de saldo: aurora clara, el patron elegido sobre la referencia
+       de tarjetas iridiscentes.
 
-         1. el destello, una banda diagonal clara que cruza la tarjeta y es
-            lo que la lee como lamina holografica y no como degradado;
-         2. la iridiscencia, el recorrido rosa -> violeta -> indigo. Es la
-            barra firma de la marca, la misma que el fondo Heatwave, leida
-            como reflejo.
+       Son manchas de color difuminadas que se funden entre si, no bandas:
+       cada `radial-gradient` se desvanece a `transparent` antes del borde,
+       asi que lo que se ve son los solapes. El orden es el de pintado —la
+       primera arriba—, y la capa plana del final es la que tine los huecos
+       que ninguna mancha alcanza.
 
-       El color VUELVE sobre si mismo —rosa, violeta, indigo, y otra vez
-       los tres— porque eso es lo que separa una lamina holografica de un
-       degradado: un degradado va de A a B, un holograma repite la serie.
-       Con una sola pasada la tarjeta quedaba linda y plana.
-
-       POR QUE EL `65%, black` DE CADA PARADA, que es lo que no hay que
-       sacar: el saldo y su ayuda van en blanco, y el blanco NO llega a
-       4,5:1 sobre ninguno de estos colores puros —rosa da 3,57:1, violeta
-       3,78:1, indigo 3,81:1—. Bajados un 35% hacia el negro, y medidos con
-       el destello mas fuerte y un circulo decorativo encima, el punto mas
-       claro de la tarjeta queda en 4,91:1. A 28% daba 4,41:1 y no pasaba.
-       El margen sobre 4,5 es a proposito: la cuenta esta hecha mezclando
-       en sRGB y el navegador mezcla en oklab, que conserva mas luminosidad,
-       asi que el valor real sale un poco mas claro que el calculado.
-
-       Subir cualquiera de las tres cosas —la pureza del color, el 10% del
-       destello o el 6% de los circulos en page.tsx— vuelve a romper el
-       minimo. El ambar de marca quedo afuera: es tan luminoso que el
-       blanco le da 1,52:1 y haria falta hundirlo al 45% para salvarlo,
-       momento en el que ya no se lee como ambar. */
+       Esta tarjeta es la unica pieza CLARA de una zona oscura, y por eso su
+       texto va en navy y no en blanco (ver page.tsx). Con las manchas al 25%
+       de blanco, el navy da 7,16:1 en el punto mas desfavorable y 14,17:1
+       sobre el cian: sobra margen, que es justo lo que no habia en la version
+       oscura. Aclarar las manchas solo sube ese numero; oscurecerlas lo baja,
+       y por debajo de 4,5:1 el texto chico deja de cumplir. */
     --app-gradient-credits:
-      linear-gradient(
-        115deg,
-        transparent 14%,
-        color-mix(in oklab, white 12%, transparent) 30%,
-        transparent 46%,
-        color-mix(in oklab, white 8%, transparent) 64%,
-        transparent 78%
+      radial-gradient(
+        58% 78% at 10% 16%,
+        color-mix(in oklab, var(--color-brand-pink) 75%, white) 0%,
+        transparent 68%
+      ),
+      radial-gradient(
+        56% 74% at 80% 20%,
+        color-mix(in oklab, var(--color-brand-cyan) 75%, white) 0%,
+        transparent 68%
+      ),
+      radial-gradient(
+        62% 82% at 44% 90%,
+        color-mix(in oklab, var(--color-brand-indigo) 75%, white) 0%,
+        transparent 70%
+      ),
+      radial-gradient(
+        46% 64% at 94% 84%,
+        color-mix(in oklab, var(--color-brand-pink) 75%, white) 0%,
+        transparent 66%
       ),
       linear-gradient(
         135deg,
-        color-mix(in oklab, var(--color-brand-pink) 65%, black) 0%,
-        color-mix(in oklab, var(--color-brand-violet) 65%, black) 16%,
-        color-mix(in oklab, var(--color-brand-indigo) 65%, black) 32%,
-        color-mix(in oklab, var(--color-brand-pink) 65%, black) 48%,
-        color-mix(in oklab, var(--color-brand-violet) 65%, black) 64%,
-        color-mix(in oklab, var(--color-brand-indigo) 65%, black) 80%,
-        var(--color-brand-navy-soft) 100%
+        color-mix(in oklab, var(--color-brand-violet) 45%, white) 0%,
+        color-mix(in oklab, var(--color-brand-cyan) 40%, white) 100%
       );
     --app-gradient-avatar: linear-gradient(
       to bottom right,
@@ -750,10 +746,13 @@
      el holografico parece un rectangulo pintado. */
   .app-credits-surface {
     background-image: var(--app-gradient-credits);
+    /* El canto va en BLANCO arriba y en navy al borde: sobre una tarjeta
+       clara un filo blanco desaparece, y sin ningun filo el bloque flota
+       sin peso sobre el panel oscuro. */
     box-shadow:
-      inset 0 1px 0 color-mix(in oklab, white 38%, transparent),
-      inset 0 0 0 1px color-mix(in oklab, white 12%, transparent),
-      0 18px 40px color-mix(in oklab, black 45%, transparent);
+      inset 0 1px 0 color-mix(in oklab, white 70%, transparent),
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brand-navy) 10%, transparent),
+      0 18px 44px color-mix(in oklab, black 55%, transparent);
   }
 
   /* Avatar del panel de cuenta. */

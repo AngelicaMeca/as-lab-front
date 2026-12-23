@@ -124,26 +124,27 @@ async function loadRecent(token: string): Promise<RunList | null> {
  * sobrio. Los circulos son decorativos: aria-hidden y pointer-events-none,
  * o le robarian el click a la tarjeta.
  *
- * El acabado es holografico, de tarjeta fisica iridiscente. Lo que lo
- * sostiene vive en `--app-gradient-credits` (globals.css), junto con la
- * cuenta de contraste que ata la pureza del color, el destello y la opacidad
- * de estos dos circulos: los tres se suman sobre el mismo punto, asi que
- * tocar uno solo, sin mirar los otros, deja el texto por debajo del minimo.
+ * El acabado es una aurora clara, iridiscente, y vive en
+ * `--app-gradient-credits` (globals.css).
+ *
+ * Es la unica pieza CLARA de una zona oscura, asi que su texto va en NAVY y
+ * no en blanco: sobre estas manchas el blanco daria menos de 2:1 y el saldo
+ * se perderia. No cambiar `text-brand-navy` por `text-white` sin rehacer el
+ * gradiente entero; son una sola decision, no dos.
  */
 function CreditsCard({ t, lang, credits }: { t: Dictionaryish; lang: Locale; credits: number | null }) {
   const unknown = credits === null;
 
   return (
-    <section className="app-credits-surface relative overflow-hidden rounded-2xl p-6 text-white shadow-lg">
-      {/* Circulos decorativos. Al 6% y NO al 10%: se apilan sobre el punto mas
-          claro del holografico y, al 10%, el texto chico de la tarjeta caia a
-          3,9:1. Ver la nota de `--app-gradient-credits` en globals.css. */}
-      <span aria-hidden className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/[0.06]" />
-      <span aria-hidden className="pointer-events-none absolute -bottom-6 -left-6 h-32 w-32 rounded-full bg-white/[0.06]" />
+    <section className="app-credits-surface relative overflow-hidden rounded-2xl p-6 text-brand-navy">
+      {/* Los dos circulos blancos que habia aca se fueron con la version
+          oscura: sobre una tarjeta clara un velo blanco al 6% no se ve, y lo
+          unico que hacia era lavar las manchas. El relieve ahora lo pone el
+          propio solape de la aurora. */}
 
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-[10px] font-medium uppercase tracking-widest text-white">
+          <h2 className="text-[10px] font-medium uppercase tracking-widest text-brand-navy/75">
             {t.overview.creditsTitle}
           </h2>
           <p className="mt-2 flex items-baseline gap-2 text-4xl font-extrabold">
@@ -151,22 +152,24 @@ function CreditsCard({ t, lang, credits }: { t: Dictionaryish; lang: Locale; cre
               /* El saldo desconocido NO se pinta como un cero gigante: un 0 es
                  un numero, y diria que la cuenta no tiene plata cuando lo que
                  pasa es que la API no contesto. */
-              <span className="text-xl font-bold text-white">{t.app.creditsUnknown}</span>
+              <span className="text-xl font-bold text-brand-navy">{t.app.creditsUnknown}</span>
             ) : (
               <>
                 {/* Chivo y tabular: la familia de los numeros, y este es EL
                     numero de la tarjeta. */}
                 <span className="font-numeric tabular-nums">{formatInt(credits, lang)}</span>
-                <span className="text-sm font-semibold text-white">{t.units.credits}</span>
+                <span className="text-sm font-semibold text-brand-navy/80">{t.units.credits}</span>
               </>
             )}
           </p>
-          <p className="mt-3 max-w-sm text-xs leading-relaxed text-white">
+          <p className="mt-3 max-w-sm text-xs leading-relaxed text-brand-navy/85">
             {unknown ? t.overview.creditsUnknownHelp : t.overview.creditsHelp}
           </p>
         </div>
 
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20">
+        {/* Sobre la tarjeta clara el chip va en navy translucido, no en blanco:
+            un blanco al 20% encima de la aurora era invisible. */}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-navy/12 text-brand-navy">
           {unknown ? (
             <AlertTriangle className="h-5 w-5" aria-hidden />
           ) : (
