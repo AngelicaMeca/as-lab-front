@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import LogoField from '@/components/ui/logo-field';
+import LogoMark from '@/components/ui/logo-mark';
 
 /* ============================================================================
    Fondo decorativo de la zona app.
    ----------------------------------------------------------------------------
    Desde el 29/12/2026 el fondo es el ISOTIPO de AUTOScraping flotando
-   (`LogoField`), a pedido. Antes era `Heatwave`, un shader WebGL2 de arcos de
+   (`LogoMark`), a pedido. Antes era `Heatwave`, un shader WebGL2 de arcos de
    calor, y antes de eso el campo de estrellas de Crawlos.
 
    Se conserva el MISMO FORMATO que tenia el Heatwave —desenfoque, movimiento
@@ -18,7 +18,7 @@ import LogoField from '@/components/ui/logo-field';
 
    DESAPARECIO UNA CAUSA DE FALLBACK. El Heatwave necesitaba WebGL2 y se caia
    a estrellas sin el (escritorio remoto, VMs, aceleracion por hardware
-   apagada, Lockdown Mode de Safari). `LogoField` es canvas 2D, que esta en
+   apagada, Lockdown Mode de Safari). `LogoMark` es canvas 2D, que esta en
    todos lados, asi que ese chequeo se fue. Queda el otro:
 
      - los tokens de la rampa no resuelven (CSS que no cargo, tema a medio
@@ -115,33 +115,21 @@ export function AppBackdrop() {
   return (
     <div ref={probeRef} className="app-backdrop" aria-hidden>
       {mode === 'logo' && (
-        <LogoField
+        <LogoMark
           colors={colors}
-          /* TECHO DE CONTRASTE, NO DE GUSTO — y hay que decir que NO esta
-             medido como lo estaba el del Heatwave.
+          /* TECHO DE CONTRASTE, NO DE GUSTO — y sigue sin estar medido como
+             lo estaba el del Heatwave.
 
-             Aquel traia su numero con la cuenta hecha: con el nucleo rosa a
-             `opacity` 0.45 el texto --text-muted quedaba en 4,56:1, al borde
-             de WCAG 1.4.3, y 0.32 lo dejaba en ~5,4:1. Esa medicion era de un
-             campo CONTINUO que cubria toda la pantalla.
+             Aquel traia la cuenta hecha: con el nucleo rosa a 0.45 el texto
+             --text-muted quedaba en 4,56:1, al borde de WCAG 1.4.3, y 0.32 lo
+             dejaba en ~5,4:1. Esa medicion era de un campo CONTINUO.
 
-             Esto es otra cosa: siluetas sueltas y desenfocadas que tapan una
-             fraccion del area, asi que el peor caso es mas chico pero esta
-             mas concentrado. Se arranca por debajo de aquel techo —0.26
-             contra 0.38— justamente porque no se midio. Si alguien lo sube,
-             que vuelva a medir el contraste del texto apagado sobre una copia
-             del isotipo, no sobre el fondo pelado. */
-          opacity={0.26}
-          /* El isotipo es apaisado (389x194). Estas escalas lo dejan entre
-             ~230 y ~545px de ancho.
-
-             GRANDES A PROPOSITO, y el numero salio de mirar la pantalla. El
-             primer intento fue 0.18-0.42 (~70-163px) y con el desenfoque
-             encima no se reconocia el logo: eran manchas violetas, o sea el
-             Heatwave anterior con mas pasos. Si el pedido es que el fondo SEA
-             el isotipo, tiene que leerse como el isotipo. */
-          escalaMin={0.6}
-          escalaMax={1.4}
+             Esto es un dibujo grande pero calado: la mayor parte de su caja
+             es transparente, y donde hay tinta es brillante. Se arranca bien
+             por debajo de aquel techo justamente porque no se midio. Quien lo
+             suba, que vuelva a medir el texto apagado sobre una celda del
+             isotipo, no sobre el fondo pelado. */
+          opacity={0.22}
         />
       )}
 
