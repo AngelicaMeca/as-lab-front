@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, Check, Clock, ExternalLink, Eye, Info, LogIn } from 'lucide-react';
+import { Check, Clock, ExternalLink, Info, LogIn } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
@@ -23,14 +22,21 @@ import { LoginForm } from '@/components/auth/login-form';
    olvido costaria servirle a alguien el saldo de otro, asi que la regla va
    escrita ahora.
 
-   Dice TRES cosas, y ninguna es decorativa (§6.3):
+   Dice DOS cosas, y ninguna es decorativa (§6.3):
 
      1. Que destraba la sesion. Sin esto el formulario pide credenciales sin
         decir para que.
      2. Que las cuentas las da de alta el equipo. Sin esto, quien no tiene
         cuenta queda en una pantalla sin salida y prueba contrasenas.
-     3. Que el catalogo se ve sin entrar. El login no es un muro: la mitad del
-        producto es publica, y esconderlo perderia a quien solo vino a mirar.
+
+   Habia una TERCERA —"el catalogo se ve sin entrar", con su enlace— y se saco
+   a pedido el 29/12/2026. Lo que decia sigue siendo cierto y la salida sigue
+   estando: el navbar y el pie de esta misma pagina llevan al catalogo publico,
+   que desde este mes existe en /[lang]/scrapers. Aquel enlace, ademas, todavia
+   apuntaba a /app/scrapers.
+
+   Las claves `t.auth.browseTitle`, `browseBody` y `browseCta` se dejan en el
+   diccionario por si vuelve, igual que `t.landing.eyebrow`.
    ========================================================================= */
 
 export const dynamic = 'force-dynamic';
@@ -260,21 +266,6 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
             <p className="mt-4 border-t border-[var(--surface-border)] pt-4 text-xs leading-relaxed text-[var(--text-muted)]">
               {t.auth.forgotPassword}
             </p>
-          </section>
-
-          <section>
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-strong)]">
-              <Eye className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
-              {t.auth.browseTitle}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text)]">{t.auth.browseBody}</p>
-            <Link
-              href={`/${lang}/app/scrapers`}
-              className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-strong)] underline decoration-[var(--surface-border)] underline-offset-4 hover:decoration-[var(--accent)]"
-            >
-              {t.auth.browseCta}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </Link>
           </section>
           </aside>
         </div>
