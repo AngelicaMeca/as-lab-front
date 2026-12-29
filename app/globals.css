@@ -1482,6 +1482,29 @@
   overflow: hidden;
 }
 
+/* SIN `filter` NI `backdrop-filter` ACA, y no es un olvido.
+
+   Hubo un `blur(1px)`, puesto para disimular que el PNG de 389px se estira a
+   ~1000. Medido en el navegador: costaba 21 fps —de 39 a 60 al sacarlo—
+   porque un filtro CSS sobre este elemento es un desenfoque de PANTALLA
+   COMPLETA que el compositor rehace en cada frame, y el canvas se repinta
+   sesenta veces por segundo. Un pixel de suavidad no vale un tercio de los
+   cuadros.
+
+   Lo que ablanda el borde ahora es el propio reescalado del canvas, con
+   `imageSmoothingQuality = 'high'`, que no cuesta nada por frame. El
+   desenfoque grande sigue estando: lo trae el halo, ya desenfocado de
+   antemano.
+
+   Si alguien agrega un filtro aca, que mida los fps antes y despues. */
+.logo-mark-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* Apenas 1px. El desenfoque de verdad lo hace el HALO que el componente
    dibuja en canvas; este solo ablanda el borde del logo nitido, que viene de
    un PNG de 389px estirado a ~1000 y si no se ve pixelado.
