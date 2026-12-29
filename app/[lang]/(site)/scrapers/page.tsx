@@ -85,9 +85,9 @@ export default async function CatalogPage({ params }: { params: Promise<{ lang: 
          · `.public-glass`  — el velo que hace que las `surface-card` de
             adentro se lean como vidrio sobre el campo.
 
-       Va ACA y no en el layout publico por el mismo motivo que en la landing:
-       el layout tambien envuelve al `login`, que se queda opaco porque no
-       tiene campo detras. */
+       Va ACA y no en el layout por el mismo motivo que en la landing: es
+       historia, no diseno. Las tres paginas publicas repiten estas capas y lo
+       correcto seria subirlas al layout; ver la nota de la landing. */
     <div className="public-glass relative">
       <div className="public-field" aria-hidden />
       <LandingFibers />

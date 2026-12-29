@@ -91,8 +91,13 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
     /* `public-glass` declara la calibracion del vidrio de esta pagina (ver
        app/globals.css); `public-field` es la luz que ese vidrio desenfoca.
 
-       Va ACA y no en el layout publico a proposito: el layout tambien envuelve
-       al `login`, que se queda opaco porque no tiene campo detras.
+       Va ACA y no en el layout publico por historia, no por diseno: el layout
+       tambien envuelve al `login`, que ANTES se quedaba a proposito sin campo
+       detras. Desde el 29/12/2026 el login tambien lo lleva, asi que las tres
+       paginas publicas (landing, catalogo y login) repiten estas mismas tres
+       capas. Cuando alguien toque esto de nuevo, el movimiento correcto es
+       subirlas al layout y borrarlas de las tres; no se hizo hoy para no
+       meter un refactor de layout en un cambio visual.
 
        Posicionado `absolute` dentro de este envoltorio y NO `fixed`: asi el
        campo mide todo el documento y scrollea con las cards. Con `fixed`, el
