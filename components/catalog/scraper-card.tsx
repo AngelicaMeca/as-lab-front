@@ -37,23 +37,28 @@ export function ScraperCard({
   t,
   lang,
   onTry,
+  publico = false,
 }: {
   scraper: ScraperSummary;
   t: Dictionary;
   lang: Locale;
   onTry?: (slug: string) => void;
+  /* La tarjeta se usa en las dos zonas. En la publica la ficha NO puede
+     llevar a `/app/...`: seria echar a quien no tiene sesion justo cuando
+     esta mirando el catalogo. Desde el 29/12/2026 hay ficha publica. */
+  publico?: boolean;
 }) {
   const TypeIcon = typeIcon[scraper.type];
   const runnable = isRunnable(scraper);
 
-  // La ficha vive en la zona app, bajo su empresa. El slug de empresa es el
-  // dominio normalizado, igual que en `groupByCompany`. Se arma aca y no se
-  // pasa por `/${lang}/scrapers/${slug}` para no hacer un salto de mas: esa
-  // URL hoy es solo un redirect.
+  // En la zona app la ficha vive bajo su empresa; el slug de empresa es el
+  // dominio normalizado, igual que en `groupByCompany`. En la zona publica la
+  // ficha es plana, un scraper por URL, que es lo que Google indexa.
   const companySlug = scraper.domain.replace(/^www\./, '').toLowerCase();
-  const detailHref =
-    `/${lang}/app/scrapers/${encodeURIComponent(companySlug)}` +
-    `/${encodeURIComponent(scraper.slug)}`;
+  const detailHref = publico
+    ? `/${lang}/scrapers/${encodeURIComponent(scraper.slug)}`
+    : `/${lang}/app/scrapers/${encodeURIComponent(companySlug)}` +
+      `/${encodeURIComponent(scraper.slug)}`;
 
   return (
     <article className="surface-card group flex flex-col gap-4 p-5 transition-colors hover:border-brand-violet/40">

@@ -26,6 +26,11 @@ export const es = {
     docs: 'Docs',
     dashboard: 'Mi panel',
     login: 'Entrar',
+    /* Rotulos del menu compacto. Son `aria-label` de un boton que solo
+       muestra un icono: sin esto un lector de pantalla anuncia "boton" y
+       nada mas (WCAG 4.1.2). */
+    menuOpen: 'Abrir el menú',
+    menuClose: 'Cerrar el menú',
   },
   landing: {
     eyebrow: 'AUTOScraping Lab',
@@ -34,9 +39,15 @@ export const es = {
     subtitle:
       'Catálogo de scrapers con salud verificada. Cargás los inputs, ejecutás la corrida y descargás los resultados. Pagás solo por los registros que obtenés.',
     ctaCatalog: 'Ver el catálogo',
-    featuredTitle: 'Listos para correr',
-    featuredSubtitleVerified: 'Verificados en la última revisión de salud.',
-    featuredSubtitleUnreported: 'Publicados y ejecutables. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados.',
+    featuredTitle: 'El catálogo completo',
+    featuredSubtitleVerified: 'Toda la biblioteca, verificada en la última revisión de salud. Los que están fuera de servicio van al final, marcados.',
+    featuredSubtitleUnreported: 'Toda la biblioteca, sin iniciar sesión. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados: los que no se pueden ejecutar van al final, marcados.',
+    /* Catalogo caido EN LA LANDING. No se reusa `companies.error` porque su
+       bajada dice "la sesion sigue abierta", y en la zona publica no hay
+       sesion de la que hablar: el aviso quedaria contestando una pregunta
+       que nadie hizo. */
+    catalogDown: 'No pudimos leer el catálogo.',
+    catalogDownHint: 'No es que no haya scrapers: es la API del catálogo la que no respondió. Probá de nuevo en un momento.',
     ctaDocs: 'Leer la API',
     /* Rotulos de los controles del deck de principios. El componente
        vendorizado los trae en ingles fijo; se los pasamos traducidos para
