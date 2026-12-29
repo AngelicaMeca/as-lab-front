@@ -166,7 +166,11 @@ function aRgb(valor: string): [number, number, number] {
  * del dibujo. Teñir todo de un color plano, que es lo que se hacia antes, la
  * aplasta a nada.
  */
-function recolorear(img: HTMLImageElement, colors: string[]): HTMLCanvasElement | null {
+function recolorear(
+  img: HTMLImageElement,
+  colors: string[],
+  blur: number,
+): HTMLCanvasElement | null {
   const w = img.naturalWidth;
   const h = img.naturalHeight;
   if (!w || !h) return null;
@@ -197,13 +201,52 @@ function recolorear(img: HTMLImageElement, colors: string[]): HTMLCanvasElement 
   }
 
   g.putImageData(datos, 0, 0);
-  return tela;
+  if (blur <= 0) return tela;
+
+  /* EL DESENFOQUE SE HORNEA EN LA TEXTURA, UNA SOLA VEZ.
+     ---------------------------------------------------------------------
+     Hubo un `filter: blur(1px)` en CSS sobre el canvas y se saco: medido en
+     el navegador costaba 21 fps —de 39 a 60 al quitarlo— porque un filtro
+     CSS sobre este elemento es un desenfoque de PANTALLA COMPLETA que el
+     compositor rehace en cada cuadro. Aca se desenfoca el mapa de bits antes
+     de subirlo a la GPU: se paga una vez al cargar y despues es gratis.
+
+     Y queda mejor, no solo mas barato: el shader deforma una imagen que YA
+     viene suave, asi que los pliegues de las ondas salen blandos en vez de
+     arrastrar bordes duros.
+
+     A DOBLE RESOLUCION. El original mide 389x194 y se dibuja a ~1180px de
+     ancho; desenfocar en el espacio chico y recien despues agrandar tres
+     veces cuantiza el degrade y deja escalones. Al doble hay con que.
+
+     CON MARGEN. Un desenfoque se derrama mas alla del borde, y sin margen
+     el logo sale cortado en recto justo donde empieza a difuminarse. */
+  const esc = 2;
+  const margen = Math.ceil(blur * 3);
+  const suave = document.createElement('canvas');
+  suave.width = Math.round(w * esc + margen * 2);
+  suave.height = Math.round(h * esc + margen * 2);
+  const gs = suave.getContext('2d');
+  if (!gs) return tela;
+  // Sin `filter` no hay desenfoque posible aca; se devuelve el nitido, que
+  // es peor que lo pedido pero mucho mejor que nada.
+  if (typeof gs.filter !== 'string') return tela;
+  gs.filter = `blur(${blur}px)`;
+  gs.drawImage(tela, margen, margen, w * esc, h * esc);
+  return suave;
 }
 
 export default function LogoRipple({
   colors,
   src = '/logo.png',
   opacity = 0.3,
+  /** Cuanto se desenfoca el logo, en pixeles de la textura a doble
+   *  resolucion. NO son pixeles de pantalla: la textura se agranda ~1,5x al
+   *  dibujarse, asi que el valor efectivo es alrededor de la mitad mas. Se
+   *  define asi a proposito, porque el desenfoque escala CON el logo: si la
+   *  ventana cambia de tamaño la suavidad se mantiene en proporcion, que es
+   *  lo que uno espera, en vez de endurecerse en pantallas grandes. */
+  blur = 4,
   /** Diametro de cada onda, en px. */
   brushSize = 300,
   /** Cuanto se corre la imagen, como fraccion de su tamaño.
@@ -238,6 +281,7 @@ export default function LogoRipple({
   colors: string[];
   src?: string;
   opacity?: number;
+  blur?: number;
   brushSize?: number;
   strength?: number;
   swirl?: number;
@@ -365,7 +409,7 @@ export default function LogoRipple({
     img.decoding = 'async';
     img.onload = () => {
       if (tirado) return;
-      const teñido = recolorear(img, colors);
+      const teñido = recolorear(img, colors, blur);
       if (!teñido) return;
       textura.image = teñido;
       uniformes.uTextureSize.value = [teñido.width, teñido.height];
@@ -556,7 +600,7 @@ export default function LogoRipple({
     };
     // Solo lo que obliga a recrear el contexto. El resto entra por `cfgRef`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colors, src, quality]);
+  }, [colors, src, quality, blur]);
 
   return <div ref={montRef} className="logo-ripple" style={{ opacity }} />;
 }
