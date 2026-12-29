@@ -1298,6 +1298,23 @@
     transform-style: preserve-3d;
   }
 
+  /* `height: auto` para cuando la card NO es una tarjeta de una grilla.
+     ----------------------------------------------------------------------
+     El `height: 100%` de arriba existe para la grilla de scrapers, donde las
+     tres tarjetas tienen que quedar parejas. Fuera de ese caso es un bug: en
+     el login (29/12/2026) el envoltorio es un item de grilla que se estira al
+     alto de TODA la columna —titulo, bajada y avisos incluidos—, asi que el
+     100% resolvia contra ese alto y la tarjeta del formulario crecia hasta
+     taparle el pie a la pagina.
+
+     DOS clases a proposito. `.tilt-card` vive en `@layer utilities`, igual que
+     las utilidades de Tailwind, asi que un `h-auto` suelto empataria en
+     especificidad y lo resolveria el orden del archivo, que es justo lo que
+     no se quiere depender. Con (0,2,0) gana siempre, sin importar el orden. */
+  .tilt-card.tilt-card--natural {
+    height: auto;
+  }
+
   /* La card que se levanta tiene que quedar ARRIBA de sus vecinas. Al
      agrandarse se mete en el gap, y sin esto la vecina que viene despues en
      el DOM se le pinta encima: se ve el borde de una cruzando a la otra.

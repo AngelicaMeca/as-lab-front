@@ -205,7 +205,11 @@ export default async function LoginPage({ params }: { params: Promise<{ lang: st
                 pedido: la tarjeta se inclina siguiendo al cursor. Es cliente y
                 recibe la card como children, o sea ya renderizada: no toca ni
                 su contenido ni el formulario de adentro. */}
-            <TiltCard className="mt-8">
+            {/* `stretch={false}`: aca el envoltorio es un item de grilla que
+                se estira al alto de toda la columna, asi que el `height: 100%`
+                que usa la grilla de scrapers haria crecer esta card hasta
+                taparle el pie a la pagina. */}
+            <TiltCard className="mt-8" stretch={false}>
               <div className="surface-card p-6">
                 <LoginForm t={t} lang={lang as Locale} disabled={fixtures} />
               </div>
