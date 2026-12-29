@@ -47,13 +47,20 @@ export function PublicCatalog({
     return scrapers.filter((s) => {
       if (categoria && s.category !== categoria) return false;
       if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.company.toLowerCase().includes(q) ||
-        s.domain.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q) ||
-        s.summary.toLowerCase().includes(q)
-      );
+      /* Los cuatro ejes que pidio Angelica el 29/12/2026, iguales en los tres
+         buscadores del producto: dominio, nombre del scraper, categoria y
+         palabra clave (el resumen). `company` va de yapa porque el nombre
+         comercial no siempre es el dominio ("Mercado Libre" vs
+         "mercadolibre.com.ar") y quien busca usa el que tiene a mano.
+
+         Un solo `includes` sobre los campos unidos, y no cinco encadenados:
+         es la misma forma que usa `getScrapers` del lado del servidor
+         (lib/api/server.ts) y que la grilla de sitios, asi que los tres
+         buscadores se leen igual y se cambian en un solo lugar cada uno. */
+      return [s.name, s.company, s.domain, s.category, s.summary]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
     });
   }, [scrapers, consulta, categoria]);
 

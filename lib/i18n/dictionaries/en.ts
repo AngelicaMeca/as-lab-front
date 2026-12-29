@@ -82,7 +82,7 @@ export const en: Dictionary = {
   catalog: {
     title: 'Scraper catalog',
     subtitle: 'Every card shows what it extracts, what it needs and what it costs. One click to try it.',
-    searchPlaceholder: 'Search by site, category or field...',
+    searchPlaceholder: 'Domain, scraper, category or keyword\u2026',
     filters: {
       all: 'All',
       category: 'Category',
@@ -263,8 +263,8 @@ export const en: Dictionary = {
     subtitle: 'Pick the site you want data from, then the scraper.',
     counter: 'scrapers across',
     counterSites: 'sites',
-    searchLabel: 'Search sites',
-    searchPlaceholder: 'Name or domain\u2026',
+    searchLabel: 'Search sites or scrapers',
+    searchPlaceholder: 'Domain, scraper, category or keyword\u2026',
     categoryLabel: 'Industry',
     categoryAll: 'All',
     sortLabel: 'Sort by',

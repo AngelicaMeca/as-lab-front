@@ -58,9 +58,23 @@ export function CompanyGrid({
     const list = companies.filter((c) => {
       if (category && !c.categories.includes(category)) return false;
       if (!needle) return true;
-      // El dominio entra en la busqueda a proposito: quien trabaja con datos
-      // busca "mercadolibre.com.ar" antes que "Mercado Libre".
-      return `${c.name} ${c.domain} ${c.categories.join(' ')}`.toLowerCase().includes(needle);
+      /* Los cuatro ejes que pidio Angelica el 29/12/2026, iguales en los tres
+         buscadores del producto:
+
+           · dominio    → `c.domain`. Entra a proposito: quien trabaja con
+                          datos busca "mercadolibre.com.ar" antes que
+                          "Mercado Libre".
+           · scraper    → `c.keywords`, que trae el nombre de cada scraper de
+                          la empresa. Esta grilla muestra EMPRESAS, asi que sin
+                          esto buscar "detalle de publicacion" no encontraba la
+                          tarjeta que lo contiene.
+           · categoria  → `c.categories`.
+           · palabra clave → el resumen de cada scraper, tambien en `keywords`,
+                          mas la descripcion de la empresa cuando la v1 la
+                          trae. */
+      return `${c.name} ${c.domain} ${c.categories.join(' ')} ${c.keywords.join(' ')} ${c.description ?? ''}`
+        .toLowerCase()
+        .includes(needle);
     });
 
     return sort === 'count'

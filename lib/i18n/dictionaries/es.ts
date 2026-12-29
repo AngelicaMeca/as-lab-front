@@ -103,7 +103,7 @@ export const es = {
   catalog: {
     title: 'Catálogo de scrapers',
     subtitle: 'Cada tarjeta muestra qué extrae, qué necesita y cuánto cuesta. Un clic para probarlo.',
-    searchPlaceholder: 'Buscar por sitio, categoría o dato...',
+    searchPlaceholder: 'Dominio, scraper, categoría o palabra clave…',
     filters: {
       all: 'Todos',
       category: 'Categoría',
@@ -296,8 +296,8 @@ export const es = {
     subtitle: 'Elegí el sitio del que querés datos y después el scraper.',
     counter: 'scrapers en',
     counterSites: 'sitios',
-    searchLabel: 'Buscar sitio',
-    searchPlaceholder: 'Nombre o dominio…',
+    searchLabel: 'Buscar sitio o scraper',
+    searchPlaceholder: 'Dominio, scraper, categoría o palabra clave…',
     categoryLabel: 'Industria',
     categoryAll: 'Todas',
     sortLabel: 'Ordenar por',
