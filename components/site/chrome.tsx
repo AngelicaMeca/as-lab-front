@@ -24,6 +24,7 @@ import type { Locale } from '@/lib/i18n/config';
 import { cn } from '@/lib/utils';
 import { logoutAction } from '@/lib/auth/actions';
 import { SiteMenus } from '@/components/site/site-menus';
+import { SiteMobileMenu } from '@/components/site/site-mobile-menu';
 
 /* ============================================================================
    CHROME DE LA ZONA PUBLICA
@@ -74,11 +75,51 @@ export function Navbar({
      la respuesta es que el sitio es bilingue, hay que devolver un selector
      en algun lado. */
 
+  /* CUANTO ENTRA EN LA PILDORA, Y POR QUE ESTO SE REESCRIBIO.
+     ----------------------------------------------------------------------
+     El QA del 29/12/2026 reporto el navbar desbordando con sesion (TC-UI-01)
+     y sin hamburguesa en mobile (TC-UI-02). Un primer intento movio los
+     enlaces del sitio de `lg` a `xl` y escondio el email, y MEDIDO con un
+     navegador seguia roto: "Salir" quedaba 56px afuera de la pildora en todo
+     escritorio >=1280, y la hamburguesa caia fuera de pantalla a 375.
+
+     El error de aquel calculo: la pildora tiene DOS capas de `px-6` —este
+     `div` y el `nav` de adentro—, o sea 96px de padding, no 48. Con
+     `max-w-7xl` eso deja 1184px de interior, no 1232. Y el interior NO crece
+     con la pantalla, porque el ancho esta capado.
+
+     La regla que lo arregla de verdad, y que hace imposible el desborde:
+
+       · CON SESION los enlaces del sitio NO van en la barra en ningun ancho.
+         Se quedan en el menu compacto. La barra es del producto: logo, saldo,
+         Mi panel, email, Salir. Medido, eso pide ~840px contra 1184.
+       · SIN SESION entran recien en `xl`. Estaban en `lg` y entre 1024 y
+         1119px "Entrar" quedaba cortado por el borde de la pantalla: la barra
+         sin sesion pide 1120px de viewport. 1024 es un iPad apaisado.
+       · Lo que no entra en un telefono (Mi panel, email, Salir) baja al menu
+         compacto, que es ademas la unica forma de que se pueda CERRAR SESION
+         desde un telefono: antes "Salir" se dibujaba 111px fuera de pantalla.
+
+     Cada enlace esta siempre exactamente en un lado, nunca en los dos. */
+  const conSesion = session !== null;
+  const enlaceSitio =
+    'hidden items-center gap-1.5 whitespace-nowrap text-sm text-white transition-colors hover:text-white/75 xl:inline-flex';
+  const ctaReunion =
+    'brand-tile hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium text-white transition-[filter] hover:brightness-110 xl:inline-flex';
+
   return (
     <header className="fixed inset-x-0 top-0 z-50">
       <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
-        <nav className="flex items-center justify-between gap-4 rounded-full border border-white/20 bg-black/60 px-4 py-2.5 backdrop-blur-md sm:px-6 sm:py-3">
-          <Link href={`/${lang}`} className="flex items-center gap-2 text-white">
+        <nav className="flex items-center justify-between gap-3 rounded-full border border-white/20 bg-black/60 px-4 py-2.5 backdrop-blur-md sm:gap-4 sm:px-6 sm:py-3">
+          {/* El `aria-label` es obligatorio ahora: abajo de `sm` el texto de
+              al lado es `display:none` y la imagen es `aria-hidden`, asi que
+              sin esto el enlace a la home se anuncia como "enlace" y nada
+              mas (WCAG 2.4.4). */}
+          <Link
+            href={`/${lang}`}
+            aria-label="AUTOScraping Lab"
+            className="flex min-w-0 shrink items-center gap-2 text-white"
+          >
             {/* La marca real de autoscraping.com (public/logo.png, bajada del
                 sitio el 17/12/2026 con permiso). Reemplaza al matraz, que era
                 un sustituto.
@@ -96,10 +137,16 @@ export function Navbar({
               width={389}
               height={194}
               priority
-              className="h-11 w-auto"
+              /* `shrink-0` SOLO en la imagen: el `h-11` esta medido (abajo de
+                 44px la grilla del isotipo se funde en manchas), asi que lo
+                 que cede es el texto, no ella. */
+              className="h-11 w-auto shrink-0"
               aria-hidden
             />
-            <span className="text-base font-bold leading-none sm:text-lg">
+            {/* El nombre se va abajo de `sm`. En un telefono con sesion el
+                presupuesto entero son ~350px y el saldo no se puede recortar:
+                es el dato que decide si podes correr algo. */}
+            <span className="hidden truncate text-base font-bold leading-none sm:inline sm:text-lg">
               AUTOScraping
               <span className="ml-1.5 rounded bg-white/15 px-1.5 py-0.5 align-middle text-[0.65rem] font-semibold uppercase tracking-wide">
                 Lab
@@ -107,47 +154,40 @@ export function Navbar({
             </span>
           </Link>
 
-          <div className="flex items-center gap-1 sm:gap-5">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3 lg:gap-5">
             {/* Aca iba "Catalogo", el unico item propio en una barra de
                 enlaces al sitio comercial. Se saco a pedido. El catalogo
                 sigue teniendo tres puertas: el CTA del hero, el enlace de
                 "Listos para correr" y el item del pie, mas abajo en este
                 mismo archivo. */}
 
-            {/* Los dos desplegables del sitio. Son cliente porque necesitan
-                estado; ver components/site/site-menus.tsx. */}
-            <SiteMenus sitio={SITE_URL} lang={lang} textos={t.nav} />
+            {/* ── Navegacion del sitio oficial ──────────────────────────
+                Solo SIN sesion, y recien en `xl`. Con sesion estos cinco
+                enlaces viven enteros en el menu compacto: es lo que libera
+                los ~650px que hacian desbordar la pildora. Ver el bloque de
+                arriba. */}
+            {!conSesion && (
+              <>
+                {/* Los dos desplegables. Son cliente porque necesitan estado;
+                    ver components/site/site-menus.tsx. */}
+                <SiteMenus sitio={SITE_URL} lang={lang} textos={t.nav} />
 
-            {/* ── Navegacion del sitio oficial ──────────────────────────────
-                Los enlaces corporativos de autoscraping.com, leidos del sitio
-                en vivo el 17/12/2026. SI interpolan `lang`: el sitio tiene
-                version en ingles (autoscraping.com/en) y su propio navbar
-                arma estas rutas igual, con el locale adelante. Un comentario
-                anterior aca decia lo contrario y estaba equivocado.
+                <a href={`${SITE_URL}/${lang}/academy`} className={enlaceSitio}>
+                  <GraduationCap className="h-4 w-4 shrink-0" aria-hidden />
+                  Academy
+                </a>
 
-                FALTAN "Soluciones" y "Recursos", que en el sitio son
-                desplegables. Su contenido no esta en el DOM hasta que se
-                abren y no se pudo leer en cuatro intentos. No se inventan:
-                un menu con chevron que lleva a una URL adivinada es peor que
-                no tenerlo. Pendiente de que alguien pase los items.
+                <a href={`${SITE_URL}/${lang}/about`} className={enlaceSitio}>
+                  <Building2 className="h-4 w-4 shrink-0" aria-hidden />
+                  {t.nav.company}
+                </a>
 
-                `lg:inline-flex` y no `sm:`: con estos items en tablet la
-                pildora se queda sin aire. */}
-            <a
-              href={`${SITE_URL}/${lang}/academy`}
-              className="hidden items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75 lg:inline-flex"
-            >
-              <GraduationCap className="h-4 w-4 shrink-0" aria-hidden />
-              Academy
-            </a>
-
-            <a
-              href={`${SITE_URL}/${lang}/about`}
-              className="hidden items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75 lg:inline-flex"
-            >
-              <Building2 className="h-4 w-4 shrink-0" aria-hidden />
-              {t.nav.company}
-            </a>
+                <a href={`${SITE_URL}/${lang}/book-a-meeting`} className={ctaReunion}>
+                  <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {t.nav.bookMeeting}
+                </a>
+              </>
+            )}
 
             {/* La zona app solo se ofrece con sesion ACTIVA, no con sesion
                 caducada: ese link redirigiria al login, o sea que seria un
@@ -156,31 +196,15 @@ export function Navbar({
             {session?.state === 'active' && (
               <Link
                 href={`/${lang}/app`}
-                className="hidden text-sm text-white transition-colors hover:text-white/75 sm:inline"
+                /* `whitespace-nowrap`: "Mi panel" son dos palabras y sin
+                   esto se partia en dos lineas, estirando la pildora a lo
+                   alto (TC-UI-01). `md` y no `sm`: a 640px con el saldo al
+                   lado ya no entra. Abajo de `md` esta en el menu compacto. */
+                className="hidden shrink-0 whitespace-nowrap text-sm text-white transition-colors hover:text-white/75 md:inline"
               >
                 {t.nav.dashboard}
               </Link>
             )}
-
-            {/* ── Los dos CTA, a la par ──────────────────────────────────
-                "Agendar Reunion" se movio aca desde la lista de enlaces para
-                quedar pegado a "Entrar", y va en violeta pleno porque eso es
-                lo que es en autoscraping.com.
-
-                Eso deja a "Entrar" como boton secundario con borde. Es
-                deliberado y tiene un costo que conviene saber: en la landing
-                de un producto, la accion que mas importa suele ser entrar AL
-                producto, no agendar una reunion. Si alguna vez se quiere al
-                reves, se intercambian las dos clases y listo.
-
-                Sale con o sin sesion, igual que en el sitio. */}
-            <a
-              href={`${SITE_URL}/${lang}/book-a-meeting`}
-              className="brand-tile hidden h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-white transition-[filter] hover:brightness-110 sm:inline-flex"
-            >
-              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {t.nav.bookMeeting}
-            </a>
 
             {session ? (
               /* ── Con sesion: quien sos, cuanto tenes, y como salir ────────
@@ -201,7 +225,7 @@ export function Navbar({
                  panel de cliente en T-7.3, hoy el navbar es el unico lugar
                  donde alguien puede ver su saldo, y antes desaparecia entero
                  abajo de 640px. */
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 {session.state === 'expired' ? (
                   /* La cookie no se puede borrar al renderizar, asi que se dice
                      lo que paso y el boton de salir —que es lo que lo arregla—
@@ -244,7 +268,16 @@ export function Navbar({
                         no alcanza, porque un <span> no es focusable y sin mouse
                         no existe. */}
                     <span
-                      className="hidden max-w-[11rem] items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-white/70 sm:inline-flex"
+                      /* `min-w-0` ademas del `max-w`: sin el, `truncate` no
+                         recorta nada dentro de un flex.
+
+                         `xl` y no `sm`: medido, entre 640 y ~860px esta
+                         pildora mide 22-38px y muestra CERO caracteres —un
+                         circulito con un icono de persona y nada mas—. Ahora
+                         que los enlaces del sitio no estan en la barra con
+                         sesion, en `xl` sobra lugar y se ve entera. Abajo de
+                         `md` el email esta en el menu compacto. */
+                      className="hidden min-w-0 max-w-[11rem] items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-xs text-white/70 xl:inline-flex"
                       title={`${t.session.signedInAs} ${session.email}`}
                       aria-label={`${t.session.signedInAs} ${session.email}`}
                     >
@@ -265,10 +298,14 @@ export function Navbar({
                        el icono es aria-hidden. Sin esto un lector de pantalla
                        anuncia "boton" y nada mas (WCAG 4.1.2). */
                     aria-label={t.session.logout}
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+                    /* `md:inline-flex`: en un telefono esto se dibujaba 111px
+                       FUERA DE PANTALLA, asi que no se podia cerrar sesion.
+                       Abajo de `md` vive en el menu compacto, donde se llega
+                       siempre. */
+                    className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white md:inline-flex"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden />
-                    <span className="hidden sm:inline">{t.session.logout}</span>
+                    <span>{t.session.logout}</span>
                   </button>
                 </form>
               </div>
@@ -286,6 +323,21 @@ export function Navbar({
                 {t.nav.login}
               </Link>
             )}
+
+            {/* La hamburguesa va ULTIMA y es el espejo exacto de los enlaces
+                de arriba: aparece justo donde ellos se esconden, asi que la
+                navegacion del sitio esta siempre en uno de los dos lados y
+                nunca duplicada en pantalla. CON sesion esta en todos los
+                anchos, porque ahi vive la navegacion del sitio entera. */}
+            <SiteMobileMenu
+              sitio={SITE_URL}
+              lang={lang}
+              textos={t.nav}
+              textoLogout={t.session.logout}
+              email={session?.state === 'active' ? session.email : null}
+              conSesion={conSesion}
+              sesionActiva={session?.state === 'active'}
+            />
           </div>
         </nav>
       </div>
@@ -408,7 +460,9 @@ export function Footer({ t, lang }: { t: Dictionary; lang: Locale }) {
                   es el pie de AS Lab, y dejar al producto sin su propia
                   navegacion en su propio pie seria una regresion. */}
               <li>
-                <Link href={`/${lang}/app/scrapers`} className="text-white/75 transition-colors hover:text-white">
+                {/* Al catalogo PUBLICO: este es el pie de la zona publica y
+                    mandaba a la zona app. */}
+                <Link href={`/${lang}/scrapers`} className="text-white/75 transition-colors hover:text-white">
                   {t.nav.catalog}
                 </Link>
               </li>
