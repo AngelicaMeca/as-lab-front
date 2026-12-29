@@ -1472,6 +1472,46 @@
   height: 100%;
 }
 
+/* ── Campo de isotipos de la zona app (components/ui/logo-field.tsx) ───────
+   El EL DESENFOQUE VIVE ACA, no en el bucle de dibujo: un `filter: blur()`
+   sobre el canvas es un solo pase de GPU sobre el resultado final, mientras
+   que desenfocar cada copia al dibujarla serian N pases por frame.
+
+   `10px`, y el numero salio de MIRARLO, no de estimarlo. El primer intento
+   fue 22px sobre copias de ~100px de ancho y el resultado era indistinguible
+   del Heatwave anterior: manchas violetas, cero logo. El pedido era que el
+   fondo FUERA el isotipo, asi que el desenfoque tiene que dejarlo reconocible.
+
+   La calibracion es la pareja (tamaño, desenfoque): copias grandes —de 230 a
+   545px de ancho, ver `escalaMin`/`escalaMax` en app-backdrop— con un
+   desenfoque que ablanda el borde sin comerse la estructura de celdas. Subir
+   este numero sin agrandar las copias vuelve a borrar el logo.
+
+   `saturate` levanta el tinte, que el desenfoque lava.
+
+   `will-change: filter` evita que el navegador rehaga el desenfoque desde
+   cero en cada frame del canvas. */
+.logo-field-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.logo-field-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: blur(10px) saturate(1.3);
+  will-change: filter;
+}
+
+/* Con `prefers-reduced-motion` el componente dibuja un frame y corta el loop,
+   asi que el canvas queda quieto. El desenfoque se mantiene: lo que molesta
+   es el movimiento, no el efecto. */
+
 /* ── Capas del fondo de estrellas de la zona app ───────────────────────────
    Van fuera de @layer base para que las animaciones no queden detras de las
    utilidades de Tailwind. `inset: -100px` es de Crawlos: sobredimensiona el
