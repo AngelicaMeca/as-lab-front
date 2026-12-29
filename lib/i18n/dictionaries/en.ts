@@ -31,9 +31,9 @@ export const en: Dictionary = {
     subtitle:
       'A catalog of scrapers with verified health. Load your inputs, run it, download the results. You pay only for the records you get.',
     ctaCatalog: 'Browse the catalog',
-    featuredTitle: 'The full catalog',
-    featuredSubtitleVerified: 'The whole library, verified in the last health check. The ones out of service are at the end, flagged.',
-    featuredSubtitleUnreported: 'The whole library, no sign-in needed. The API does not report health yet, so we cannot tell you which ones are verified: the ones that cannot run are at the end, flagged.',
+    featuredTitle: 'Ready to run',
+    featuredSubtitleVerified: 'Verified in the last health check.',
+    featuredSubtitleUnreported: 'Published and runnable. The API does not report health yet, so we cannot tell you which ones are verified.',
     catalogDown: 'We could not read the catalog.',
     catalogDownHint: 'It is not that there are no scrapers: the catalog API did not answer. Try again in a moment.',
     ctaDocs: 'Read the API',

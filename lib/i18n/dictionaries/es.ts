@@ -39,9 +39,9 @@ export const es = {
     subtitle:
       'Catálogo de scrapers con salud verificada. Cargás los inputs, ejecutás la corrida y descargás los resultados. Pagás solo por los registros que obtenés.',
     ctaCatalog: 'Ver el catálogo',
-    featuredTitle: 'El catálogo completo',
-    featuredSubtitleVerified: 'Toda la biblioteca, verificada en la última revisión de salud. Los que están fuera de servicio van al final, marcados.',
-    featuredSubtitleUnreported: 'Toda la biblioteca, sin iniciar sesión. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados: los que no se pueden ejecutar van al final, marcados.',
+    featuredTitle: 'Listos para correr',
+    featuredSubtitleVerified: 'Verificados en la última revisión de salud.',
+    featuredSubtitleUnreported: 'Publicados y ejecutables. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados.',
     /* Catalogo caido EN LA LANDING. No se reusa `companies.error` porque su
        bajada dice "la sesion sigue abierta", y en la zona publica no hay
        sesion de la que hablar: el aviso quedaria contestando una pregunta

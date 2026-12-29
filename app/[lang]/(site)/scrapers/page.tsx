@@ -6,6 +6,7 @@ import { isRunnable, type ScraperSummary } from '@/lib/contract/scrapers';
 import { defaultLocale, isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { Callout, CalloutIcon } from '@/components/ui/primitives';
+import { LandingFibers } from '@/components/site/landing-fibers';
 import { PublicCatalog } from '@/components/site/public-catalog';
 
 /* ============================================================================
@@ -71,7 +72,27 @@ export default async function CatalogPage({ params }: { params: Promise<{ lang: 
   const ejecutables = scrapers.filter(isRunnable).length;
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-12">
+    /* MISMO fondo que la landing, a pedido (29/12/2026): las tres capas en el
+       mismo orden, porque las tres trabajan juntas.
+
+         · `.public-field`  — el degradado y el grano. `absolute`, no `fixed`:
+            asi el campo mide todo el documento y scrollea con las tarjetas.
+            Con `fixed`, el vidrio desenfoca un fondo que no se mueve y el
+            material se lee como calcomania. Se estira hacia arriba por detras
+            del navbar con el `top` negativo que trae la clase.
+         · `LandingFibers` — las fibras animadas. Es cliente y se apaga sola
+            con `prefers-reduced-motion`.
+         · `.public-glass`  — el velo que hace que las `surface-card` de
+            adentro se lean como vidrio sobre el campo.
+
+       Va ACA y no en el layout publico por el mismo motivo que en la landing:
+       el layout tambien envuelve al `login`, que se queda opaco porque no
+       tiene campo detras. */
+    <div className="public-glass relative">
+      <div className="public-field" aria-hidden />
+      <LandingFibers />
+
+      <div className="relative z-10 mx-auto max-w-7xl px-6 py-12">
       <header>
         <h1 className="text-3xl font-bold text-[var(--text-strong)] sm:text-4xl">
           {t.catalog.title}
@@ -106,6 +127,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ lang: 
           <PublicCatalog scrapers={scrapers} t={t} lang={safeLang} />
         </div>
       )}
+      </div>
     </div>
   );
 }

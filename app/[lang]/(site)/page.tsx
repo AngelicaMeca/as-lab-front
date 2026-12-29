@@ -8,7 +8,7 @@ import { AsLabApiError } from '@/lib/contract/errors';
 import { isRunnable, type ScraperSummary } from '@/lib/contract/scrapers';
 import { GradientText, IconTile } from '@/components/brand/brand';
 import { ButtonLink, Callout, CalloutIcon } from '@/components/ui/primitives';
-import { ScraperFeed } from '@/components/site/scraper-feed';
+import { ScraperCard } from '@/components/catalog/scraper-card';
 import { LandingFibers } from '@/components/site/landing-fibers';
 import { TiltCard } from '@/components/ui/tilt-card';
 import FoldText from '@/components/vendor/fold-text/fold-text';
@@ -63,11 +63,26 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
   // que estan publicados y se pueden correr.
   const verifiedKnown = scrapers.some((s) => s.health_source === 'verified');
 
-  /* Aca se armaba `featured`: UN scraper por sitio, solo ejecutables, tres
-     tarjetas. Se saco el 29/12/2026 — ahora va la biblioteca entera (ver la
-     seccion de abajo), asi que ni el filtro de uno-por-sitio ni el corte en 3
-     tienen a quien servir. El `verifiedKnown` de arriba SIGUE usandose: lo
-     necesitan el conteo del hero y la bajada de la seccion. */
+  /* TRES tarjetas, UNA por sitio. El 29/12/2026 esto se cambio por la
+     biblioteca entera y se volvio atras el mismo dia: la landing muestra una
+     vidriera y el catalogo completo vive en su propia pagina.
+
+     El uno-por-sitio no es capricho: agoda tiene tres scrapers y el catalogo
+     viene agrupado, asi que los tres primeros ejecutables eran del mismo
+     dominio. Una vidriera que repite la misma empresa no respalda el
+     "47 scrapers en 20 sitios" de al lado. */
+  const pool = verifiedKnown
+    ? scrapers.filter((s) => s.health === 'healthy')
+    : scrapers.filter(isRunnable);
+  const sitiosVistos = new Set<string>();
+  const featured = pool
+    .filter((s) => {
+      const sitio = s.domain.replace(/^www\./, '').toLowerCase();
+      if (sitiosVistos.has(sitio)) return false;
+      sitiosVistos.add(sitio);
+      return true;
+    })
+    .slice(0, 3);
   const count = verifiedKnown
     ? scrapers.filter((s) => s.health === 'healthy').length
     : scrapers.filter(isRunnable).length;
@@ -372,12 +387,18 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
             </div>
           </Callout>
         ) : (
-          /* Antes aca habia TRES tarjetas, una por sitio, solo ejecutables:
-             una vidriera. Desde el 29/12/2026 va la biblioteca entera con
-             scroll infinito, a pedido. El `featured` de arriba quedo sin uso
-             y se saco con el. */
-          <div className="mt-6">
-            <ScraperFeed scrapers={scrapers} t={t} lang={lang as Locale} />
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* `TiltCard` es CLIENTE y `ScraperCard` servidor: la card entra
+                como children, o sea ya renderizada. El envoltorio solo la
+                inclina; no toca ni su contenido ni sus datos.
+
+                `publico`: la ficha y el boton "Probar" tienen que quedarse en
+                la zona publica. Sin esto la vidriera devuelve a /app. */}
+            {featured.map((s) => (
+              <TiltCard key={s.slug}>
+                <ScraperCard scraper={s} t={t} lang={lang as Locale} publico />
+              </TiltCard>
+            ))}
           </div>
         )}
       </section>

@@ -3,7 +3,7 @@ import { ArrowRight, Database, FileSearch, Globe } from 'lucide-react';
 import { isRunnable, type ScraperSummary } from '@/lib/contract/scrapers';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
-import { Badge, Button } from '@/components/ui/primitives';
+import { Badge, Button, ButtonLink } from '@/components/ui/primitives';
 import { HealthBadge } from './health-badge';
 import { formatPrice } from '@/lib/utils';
 
@@ -129,15 +129,26 @@ export function ScraperCard({
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Button>
           ) : (
-            /* Sin onTry (render en servidor, por ejemplo la landing) el boton
-               navega al detalle en vez de abrir el panel. */
-            <Link
-              href={detailHref}
-              className="brand-tile inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium text-white transition-[filter] duration-200 hover:brightness-110"
+            /* Sin onTry no hay panel que abrir.
+
+               En la ZONA PUBLICA va al login, a pedido (29/12/2026): correr
+               algo pide sesion de todas formas —`createRun` devuelve 401
+               AUTH_REQUIRED— asi que mandar primero a la ficha agregaba un
+               paso para terminar igual en el login.
+
+               SIN `?next=`: la pagina de login no lee ese parametro hoy, asi
+               que agregarlo seria prometer una vuelta que no pasa. Cuando el
+               login soporte retorno (EP-6), el lugar donde se agrega es este.
+
+               En la zona app, al detalle: ahi ya hay sesion. */
+            <ButtonLink
+              href={publico ? `/${lang}/login` : detailHref}
+              variant="brand"
+              size="sm"
             >
               {t.catalog.card.try}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </Link>
+            </ButtonLink>
           )
         ) : (
           /* Doc RF-CAT-02: 🔴 y ⚪ no se ejecutan. Se muestran igual, pero el
