@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import LogoMark from '@/components/ui/logo-mark';
+import LogoRipple from '@/components/ui/logo-ripple';
 
 /* ============================================================================
    Fondo decorativo de la zona app.
@@ -16,13 +16,15 @@ import LogoMark from '@/components/ui/logo-mark';
    Las estrellas no se borran: quedan como FALLBACK EXCLUYENTE. Se ve una cosa
    o la otra, nunca las dos — superponerlas seria no haber reemplazado nada.
 
-   DESAPARECIO UNA CAUSA DE FALLBACK. El Heatwave necesitaba WebGL2 y se caia
-   a estrellas sin el (escritorio remoto, VMs, aceleracion por hardware
-   apagada, Lockdown Mode de Safari). `LogoMark` es canvas 2D, que esta en
-   todos lados, asi que ese chequeo se fue. Queda el otro:
-
+   Se cae a las estrellas cuando:
+     - no hay WebGL (escritorio remoto, VMs, aceleracion por hardware
+       apagada, Lockdown Mode de Safari), o
      - los tokens de la rampa no resuelven (CSS que no cargo, tema a medio
        definir). Antes que dibujar con una paleta inventada, fondo conocido.
+
+   El chequeo de WebGL habia desaparecido cuando el fondo era canvas 2D y
+   vuelve ahora que `LogoRipple` necesita GPU. Alcanza con WebGL1: `ogl` usa
+   WebGL2 si esta y si no cae a la 1, y los shaders de aca son GLSL ES 1.0.
 
    LA PALETA NO VIVE ACA. Sale de `--app-heatwave-1..3`, declaradas en
    `app/globals.css` sobre `[data-zone='app']` (regla 1 de CLAUDE.md). Este
@@ -55,6 +57,15 @@ import LogoMark from '@/components/ui/logo-mark';
 const RAMP_TOKENS = ['--app-heatwave-1', '--app-heatwave-2', '--app-heatwave-3'] as const;
 
 type Mode = 'pending' | 'logo' | 'stars';
+
+function hayWebgl(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Si el valor computado sirve como color para `fillStyle`.
@@ -103,7 +114,7 @@ export function AppBackdrop() {
       isPaintableColor,
     );
 
-    if (resolved.length === RAMP_TOKENS.length) {
+    if (resolved.length === RAMP_TOKENS.length && hayWebgl()) {
       setColors(resolved);
       setMode('logo');
       return;
@@ -115,21 +126,19 @@ export function AppBackdrop() {
   return (
     <div ref={probeRef} className="app-backdrop" aria-hidden>
       {mode === 'logo' && (
-        <LogoMark
+        <LogoRipple
           colors={colors}
-          /* TECHO DE CONTRASTE, NO DE GUSTO — y sigue sin estar medido como
-             lo estaba el del Heatwave.
-
-             Aquel traia la cuenta hecha: con el nucleo rosa a 0.45 el texto
-             --text-muted quedaba en 4,56:1, al borde de WCAG 1.4.3, y 0.32 lo
-             dejaba en ~5,4:1. Esa medicion era de un campo CONTINUO.
-
-             Esto es un dibujo grande pero calado: la mayor parte de su caja
-             es transparente, y donde hay tinta es brillante. Se arranca bien
-             por debajo de aquel techo justamente porque no se midio. Quien lo
-             suba, que vuelva a medir el texto apagado sobre una celda del
-             isotipo, no sobre el fondo pelado. */
-          opacity={0.22}
+          /* Si el contexto no sale pese a que `hayWebgl` dijo que si —driver
+             roto, demasiados contextos vivos—, se cae a estrellas igual.
+             Un fondo vacio parece una pantalla a medio cargar. */
+          onFail={() => setMode('stars')}
+          /* TECHO DE CONTRASTE, NO DE GUSTO, y sigue sin estar medido como
+             lo estaba el del Heatwave: aquella cuenta —0.45 dejaba
+             --text-muted en 4,56:1, 0.32 en ~5,4:1— era de un campo continuo
+             a pantalla completa. Esto es un dibujo calado y brillante. Por
+             eso arranca bien abajo. Quien lo suba, que mida el texto apagado
+             sobre una celda del isotipo, no sobre el fondo pelado. */
+          opacity={0.26}
         />
       )}
 
