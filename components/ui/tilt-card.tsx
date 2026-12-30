@@ -44,6 +44,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export function TiltCard({
   children,
   className,
+  stretch = true,
   tiltMax = 7,
   hoverScale = 1.02,
   glareOpacity = 0.18,
@@ -51,6 +52,15 @@ export function TiltCard({
 }: {
   children: React.ReactNode;
   className?: string;
+  /**
+   * Si la card tiene que llenar el alto de su fila. `true` por defecto, que es
+   * lo que necesita la grilla de scrapers para que las tres queden parejas.
+   *
+   * `false` cuando el envoltorio NO es una tarjeta de una grilla —el
+   * formulario del login, por ejemplo—: ahi el 100% se mide contra el alto de
+   * toda la columna y la card se desborda. Ver `.tilt-card--natural`.
+   */
+  stretch?: boolean;
   tiltMax?: number;
   hoverScale?: number;
   glareOpacity?: number;
@@ -91,7 +101,7 @@ export function TiltCard({
 
   return (
     <motion.div
-      className={cn('tilt-card', className)}
+      className={cn('tilt-card', !stretch && 'tilt-card--natural', className)}
       /* El `style` y el brillo de abajo van SIEMPRE, tambien con
          `prefers-reduced-motion`. No es un descuido: `useReducedMotion()`
          devuelve `false` en el servidor siempre, asi que montarlos segun

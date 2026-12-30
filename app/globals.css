@@ -1298,6 +1298,23 @@
     transform-style: preserve-3d;
   }
 
+  /* `height: auto` para cuando la card NO es una tarjeta de una grilla.
+     ----------------------------------------------------------------------
+     El `height: 100%` de arriba existe para la grilla de scrapers, donde las
+     tres tarjetas tienen que quedar parejas. Fuera de ese caso es un bug: en
+     el login (29/12/2026) el envoltorio es un item de grilla que se estira al
+     alto de TODA la columna —titulo, bajada y avisos incluidos—, asi que el
+     100% resolvia contra ese alto y la tarjeta del formulario crecia hasta
+     taparle el pie a la pagina.
+
+     DOS clases a proposito. `.tilt-card` vive en `@layer utilities`, igual que
+     las utilidades de Tailwind, asi que un `h-auto` suelto empataria en
+     especificidad y lo resolveria el orden del archivo, que es justo lo que
+     no se quiere depender. Con (0,2,0) gana siempre, sin importar el orden. */
+  .tilt-card.tilt-card--natural {
+    height: auto;
+  }
+
   /* La card que se levanta tiene que quedar ARRIBA de sus vecinas. Al
      agrandarse se mete en el gap, y sin esto la vecina que viene despues en
      el DOM se le pinta encima: se ve el borde de una cruzando a la otra.
@@ -1454,6 +1471,77 @@
   width: 100%;
   height: 100%;
 }
+
+/* ── El isotipo de fondo de la zona app (components/ui/logo-ripple.tsx) ────
+   SIN `filter` NI `backdrop-filter` ACA, y no es un olvido.
+
+   Cuando el fondo era canvas 2D hubo un `blur(1px)` para disimular el
+   reescalado del PNG. Medido en el navegador, costaba 21 fps —de 39 a 60 al
+   sacarlo— porque un filtro CSS sobre este elemento es un desenfoque de
+   PANTALLA COMPLETA que el compositor rehace en cada cuadro, y el canvas se
+   repinta sesenta veces por segundo.
+
+   Ahora ademas seria peor: el canvas es WebGL y el filtro lo obliga a pasar
+   por el compositor en cada frame. El suavizado lo hace el muestreo LINEAR
+   de la textura, que es gratis.
+
+   Si alguien agrega un filtro aca, que mida los fps antes y despues. */
+.logo-ripple {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.logo-ripple canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* SIN `filter` NI `backdrop-filter` ACA, y no es un olvido.
+
+   Hubo un `blur(1px)`, puesto para disimular que el PNG de 389px se estira a
+   ~1000. Medido en el navegador: costaba 21 fps —de 39 a 60 al sacarlo—
+   porque un filtro CSS sobre este elemento es un desenfoque de PANTALLA
+   COMPLETA que el compositor rehace en cada frame, y el canvas se repinta
+   sesenta veces por segundo. Un pixel de suavidad no vale un tercio de los
+   cuadros.
+
+   Lo que ablanda el borde ahora es el propio reescalado del canvas, con
+   `imageSmoothingQuality = 'high'`, que no cuesta nada por frame. El
+   desenfoque grande sigue estando: lo trae el halo, ya desenfocado de
+   antemano.
+
+   Si alguien agrega un filtro aca, que mida los fps antes y despues. */
+.logo-mark-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Apenas 1px. El desenfoque de verdad lo hace el HALO que el componente
+   dibuja en canvas; este solo ablanda el borde del logo nitido, que viene de
+   un PNG de 389px estirado a ~1000 y si no se ve pixelado.
+
+   La version anterior de esto tenia `blur(10px)` y antes `blur(22px)`, cuando
+   el fondo eran copias chicas teñidas de un color plano: a esa escala el
+   desenfoque no ablandaba el logo, lo borraba. Un numero grande aca vuelve a
+   romperlo. */
+.logo-mark-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: blur(1px);
+}
+
+/* Con `prefers-reduced-motion` el componente dibuja un frame y corta el loop,
+   asi que el canvas queda quieto. El desenfoque se mantiene: lo que molesta
+   es el movimiento, no el efecto. */
 
 /* ── Capas del fondo de estrellas de la zona app ───────────────────────────
    Van fuera de @layer base para que las animaciones no queden detras de las

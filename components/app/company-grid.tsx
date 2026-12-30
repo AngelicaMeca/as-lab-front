@@ -2,7 +2,17 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ChevronRight, ClipboardList, Globe, Search, ShieldQuestion } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  ClipboardList,
+  Globe,
+  LayoutGrid,
+  List as ListIcon,
+  Search,
+  ShieldQuestion,
+} from 'lucide-react';
 import { initialOf, monogramStyle, type CompanySummary } from '@/lib/contract/companies';
 import type { Locale } from '@/lib/i18n/config';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
@@ -34,7 +44,41 @@ import { cn } from '@/lib/utils';
 
 const BATCH = 12;
 
-type Sort = 'name' | 'count';
+/* ── VISTA Y ORDEN ──────────────────────────────────────────────────────────
+   Agregado el 29/12/2026 a pedido: poder ver el catalogo como tarjetas o como
+   lista con clasificacion.
+
+   UN SOLO ESTADO DE ORDEN PARA LAS DOS VISTAS, y esto es lo que mas importa
+   del diseño. El select "Ordenar por" y las cabeceras clickeables de la lista
+   escriben la MISMA pareja (clave, direccion). La alternativa —que la lista
+   tuviera su propio orden— significa que cambiar de vista reordena el
+   catalogo sin que nadie lo haya pedido, y que el select miente sobre lo que
+   se esta viendo.
+
+   Por eso el select ofrece las CINCO combinaciones y no dos: si una columna
+   de la lista puede ordenar por industria o por nombre descendente, el select
+   tiene que poder representar ese estado al volver a tarjetas. Un control que
+   no puede mostrar el estado actual es un control roto.
+
+   La vista elegida se recuerda en `localStorage`: es una preferencia de como
+   mirar, no un filtro, y perderla en cada navegacion seria molesto. Se lee en
+   un efecto y no durante el render, porque el servidor no tiene
+   `localStorage` y leerlo al renderizar da un desajuste de hidratacion. */
+
+type Vista = 'cards' | 'list';
+type SortKey = 'name' | 'category' | 'count';
+type SortDir = 'asc' | 'desc';
+
+const LLAVE_VISTA = 'as-lab:companies-view';
+
+/** Las combinaciones que ofrece el select, en orden de uso esperado. */
+const ORDENES: { id: string; key: SortKey; dir: SortDir; label: (t: Dictionary) => string }[] = [
+  { id: 'name-asc', key: 'name', dir: 'asc', label: (t) => t.companies.sortName },
+  { id: 'name-desc', key: 'name', dir: 'desc', label: (t) => t.companies.sortNameDesc },
+  { id: 'count-desc', key: 'count', dir: 'desc', label: (t) => t.companies.sortCount },
+  { id: 'count-asc', key: 'count', dir: 'asc', label: (t) => t.companies.sortCountAsc },
+  { id: 'category-asc', key: 'category', dir: 'asc', label: (t) => t.companies.sortCategory },
+];
 
 export function CompanyGrid({
   companies,
@@ -49,8 +93,44 @@ export function CompanyGrid({
 }) {
   const [q, setQ] = React.useState('');
   const [category, setCategory] = React.useState('');
-  const [sort, setSort] = React.useState<Sort>('name');
+  const [sortKey, setSortKey] = React.useState<SortKey>('name');
+  const [sortDir, setSortDir] = React.useState<SortDir>('asc');
+  const [vista, setVista] = React.useState<Vista>('cards');
   const [shown, setShown] = React.useState(BATCH);
+
+  /* La vista guardada. En un efecto y no en el estado inicial: el servidor no
+     tiene `localStorage`, asi que leerla al renderizar pintaria una vista en
+     el servidor y otra en el cliente. */
+  React.useEffect(() => {
+    try {
+      const guardada = window.localStorage.getItem(LLAVE_VISTA);
+      if (guardada === 'cards' || guardada === 'list') setVista(guardada);
+    } catch {
+      // Safari en privado tira al tocar localStorage. No tener preferencia
+      // guardada no rompe nada: se queda en tarjetas.
+    }
+  }, []);
+
+  const cambiarVista = (v: Vista) => {
+    setVista(v);
+    try {
+      window.localStorage.setItem(LLAVE_VISTA, v);
+    } catch {
+      /* idem */
+    }
+  };
+
+  /* Clickear una cabecera: si ya ordena por esa columna, invierte; si no,
+     ordena por ella con su direccion natural —alfabetico ascendente, numerico
+     descendente, que es lo que la gente espera de "cantidad"—. */
+  const ordenarPor = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortKey(key);
+    setSortDir(key === 'count' ? 'desc' : 'asc');
+  };
 
   const filtered = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -58,21 +138,59 @@ export function CompanyGrid({
     const list = companies.filter((c) => {
       if (category && !c.categories.includes(category)) return false;
       if (!needle) return true;
-      // El dominio entra en la busqueda a proposito: quien trabaja con datos
-      // busca "mercadolibre.com.ar" antes que "Mercado Libre".
-      return `${c.name} ${c.domain} ${c.categories.join(' ')}`.toLowerCase().includes(needle);
+      /* Los cuatro ejes que pidio Angelica el 29/12/2026, iguales en los tres
+         buscadores del producto:
+
+           · dominio    → `c.domain`. Entra a proposito: quien trabaja con
+                          datos busca "mercadolibre.com.ar" antes que
+                          "Mercado Libre".
+           · scraper    → `c.keywords`, que trae el nombre de cada scraper de
+                          la empresa. Esta grilla muestra EMPRESAS, asi que sin
+                          esto buscar "detalle de publicacion" no encontraba la
+                          tarjeta que lo contiene.
+           · categoria  → `c.categories`.
+           · palabra clave → el resumen de cada scraper, tambien en `keywords`,
+                          mas la descripcion de la empresa cuando la v1 la
+                          trae. */
+      return `${c.name} ${c.domain} ${c.categories.join(' ')} ${c.keywords.join(' ')} ${c.description ?? ''}`
+        .toLowerCase()
+        .includes(needle);
     });
 
-    return sort === 'count'
-      ? [...list].sort((a, b) => b.scraper_count - a.scraper_count || a.name.localeCompare(b.name))
-      : list;
-  }, [companies, q, category, sort]);
+    /* `localeCompare` con 'es' y `sensitivity: 'base'`: sin eso "Ñ" cae
+       despues de "Z" y los acentos se ordenan por code point. Es el mismo
+       criterio que ya usa `groupByCompany`.
+
+       Desempate SIEMPRE por nombre: sin el, dos sitios con la misma cantidad
+       de scrapers o la misma industria se intercambian de lugar entre
+       renders, que se ve como si la lista temblara al escribir. */
+    const porNombre = (a: CompanySummary, b: CompanySummary) =>
+      a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+
+    const comparar = (a: CompanySummary, b: CompanySummary) => {
+      let d = 0;
+      if (sortKey === 'count') d = a.scraper_count - b.scraper_count;
+      else if (sortKey === 'category')
+        // La primera categoria es la mas frecuente del sitio: es la que se
+        // muestra en la tarjeta y en la columna, asi que es por la que se
+        // ordena. Ordenar por la lista entera ordenaria por algo invisible.
+        d = (a.categories[0] ?? '').localeCompare(b.categories[0] ?? '', 'es', {
+          sensitivity: 'base',
+        });
+      else d = porNombre(a, b);
+
+      if (d === 0) return porNombre(a, b);
+      return sortDir === 'asc' ? d : -d;
+    };
+
+    return [...list].sort(comparar);
+  }, [companies, q, category, sortKey, sortDir]);
 
   // Cambiar un filtro vuelve al primer lote: si alguien ya habia abierto 48
   // sitios y despues filtra, dejar el lote abierto muestra "48 de 3".
   React.useEffect(() => {
     setShown(BATCH);
-  }, [q, category, sort]);
+  }, [q, category, sortKey, sortDir]);
 
   const visible = filtered.slice(0, shown);
 
@@ -88,6 +206,23 @@ export function CompanyGrid({
   const mixedHealth = companies.some(
     (c) => c.scraper_count > 0 && c.unverified_count < c.scraper_count,
   );
+  /* LA COLUMNA "sin verificar" SOLO SI EL CATALOGO ES MIXTO DE VERDAD, y
+     esto NO es lo mismo que `mixedHealth`.
+
+     `mixedHealth` pregunta si alguna empresa tiene algo verificado, que es lo
+     que la tarjeta necesita. Para una columna hace falta mas: que haya algo
+     que mostrar Y algo con que contrastarlo. Medido en los dos modos:
+
+       · contra la v1, ningun scraper reporta salud: todas las filas dirian el
+         mismo numero que la columna "Scrapers" de al lado. Una columna que
+         repite a su vecina.
+       · con fixtures pasa lo contrario, nadie tiene pendientes: la columna
+         sale entera con rayas. Lo vi en pantalla antes de escribir esto.
+
+     En los dos casos ocupa ancho y no distingue a nadie, asi que no va. */
+  const catalogoMixto =
+    companies.some((c) => c.unverified_count > 0) &&
+    companies.some((c) => c.unverified_count < c.scraper_count);
   const remaining = filtered.length - visible.length;
   const totalScrapers = companies.reduce((n, c) => n + c.scraper_count, 0);
 
@@ -115,7 +250,7 @@ export function CompanyGrid({
       </header>
 
       {/* ── Filtros ───────────────────────────────────────────────────────── */}
-      <section className="surface-card grid grid-cols-1 gap-4 p-6 md:grid-cols-4">
+      <section className="surface-card grid grid-cols-1 gap-4 p-6 md:grid-cols-2 xl:grid-cols-5">
         <div className="md:col-span-2">
           <label htmlFor="company-q" className="mb-2 block text-sm font-medium text-[var(--text)]">
             {t.companies.searchLabel}
@@ -150,14 +285,67 @@ export function CompanyGrid({
           </Select>
         </div>
 
-        <div className="md:col-start-4">
+        <div>
           <label htmlFor="company-sort" className="mb-2 block text-sm font-medium text-[var(--text)]">
             {t.companies.sortLabel}
           </label>
-          <Select id="company-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            <option value="name">{t.companies.sortName}</option>
-            <option value="count">{t.companies.sortCount}</option>
+          {/* Las cinco combinaciones, no dos: este select y las cabeceras de
+              la lista escriben el mismo estado, asi que tiene que poder
+              representar cualquier orden que la lista pueda producir. */}
+          <Select
+            id="company-sort"
+            value={`${sortKey}-${sortDir}`}
+            onChange={(e) => {
+              const o = ORDENES.find((x) => x.id === e.target.value);
+              if (!o) return;
+              setSortKey(o.key);
+              setSortDir(o.dir);
+            }}
+          >
+            {ORDENES.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label(t)}
+              </option>
+            ))}
           </Select>
+        </div>
+
+        {/* ── Conmutador de vista ──────────────────────────────────────────
+            Dos botones y no un select: son dos opciones excluyentes que se
+            alternan, y un `aria-pressed` dice cual esta activa sin depender
+            del color. Van con ICONO Y TEXTO: el icono solo deja la opcion
+            adivinando cual es cual, y el estado activo no puede apoyarse solo
+            en el relleno (RNF-USA-02). */}
+        <div>
+          <span id="company-view-label" className="mb-2 block text-sm font-medium text-[var(--text)]">
+            {t.companies.viewLabel}
+          </span>
+          <div
+            role="group"
+            aria-labelledby="company-view-label"
+            className="inline-flex rounded-full border border-[var(--surface-border)] p-1"
+          >
+            {([
+              { id: 'cards' as const, Icono: LayoutGrid, texto: t.companies.viewCards },
+              { id: 'list' as const, Icono: ListIcon, texto: t.companies.viewList },
+            ]).map(({ id, Icono, texto }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={vista === id}
+                onClick={() => cambiarVista(id)}
+                className={cn(
+                  'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors',
+                  vista === id
+                    ? 'bg-[var(--surface-raised)] text-[var(--text-strong)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]',
+                )}
+              >
+                <Icono className="h-4 w-4 shrink-0" aria-hidden />
+                {texto}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -179,20 +367,32 @@ export function CompanyGrid({
             {visible.length} / {filtered.length}
           </p>
 
-          <section
-            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            aria-label={t.companies.title}
-          >
-            {visible.map((company) => (
-              <CompanyCard
-                key={company.slug}
-                company={company}
-                mixedHealth={mixedHealth}
-                t={t}
-                lang={lang}
-              />
-            ))}
-          </section>
+          {vista === 'cards' ? (
+            <section
+              className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+              aria-label={t.companies.title}
+            >
+              {visible.map((company) => (
+                <CompanyCard
+                  key={company.slug}
+                  company={company}
+                  mixedHealth={mixedHealth}
+                  t={t}
+                  lang={lang}
+                />
+              ))}
+            </section>
+          ) : (
+            <CompanyList
+              companies={visible}
+              mostrarSinVerificar={catalogoMixto}
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onSort={ordenarPor}
+              t={t}
+              lang={lang}
+            />
+          )}
 
           <div className="flex flex-col items-center gap-2 py-4">
             {remaining > 0 ? (
@@ -215,6 +415,186 @@ export function CompanyGrid({
         </>
       )}
     </div>
+  );
+}
+
+/* ── Lista con clasificacion ──────────────────────────────────────────────── */
+
+/**
+ * UNA TABLA DE VERDAD, no divs con `role`. Son datos tabulares: filas de
+ * sitios, columnas comparables. Con `<table>` el lector de pantalla anuncia
+ * "columna 3 de 4, Scrapers" al moverse, `aria-sort` dice por cual esta
+ * ordenada, y la navegacion por tabla del lector funciona sola. Reconstruir
+ * eso con `role="grid"` es trabajo para empatar.
+ *
+ * LA FILA ENTERA NO ES EL ENLACE, al reves que en la tarjeta. Un `<a>` que
+ * envuelve un `<tr>` es HTML invalido, y meter uno por celda hace que el
+ * lector anuncie cuatro enlaces al mismo lugar. El enlace vive en la primera
+ * celda, que es el nombre del sitio: lo que uno esperaria clickear.
+ */
+function CompanyList({
+  companies,
+  mostrarSinVerificar,
+  sortKey,
+  sortDir,
+  onSort,
+  t,
+  lang,
+}: {
+  companies: CompanySummary[];
+  /** Ver `catalogoMixto` arriba: no es `mixedHealth`. */
+  mostrarSinVerificar: boolean;
+  sortKey: SortKey;
+  sortDir: SortDir;
+  onSort: (k: SortKey) => void;
+  t: Dictionary;
+  lang: Locale;
+}) {
+  const columnas: { key: SortKey | null; label: string; numerica?: boolean }[] = [
+    { key: 'name', label: t.companies.colSite },
+    { key: 'category', label: t.companies.colCategory },
+    { key: 'count', label: t.companies.colScrapers, numerica: true },
+    // Sin clave: "sin verificar" solo aparece cuando el catalogo es mixto, y
+    // una columna que a veces ordena y a veces no es peor que una que nunca
+    // ordena. El dato ya se ordena por su columna hermana.
+    ...(mostrarSinVerificar
+      ? [{ key: null, label: t.companies.colUnverified, numerica: true }]
+      : []),
+  ];
+
+  return (
+    <section className="surface-card overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">{t.companies.title}</caption>
+        <thead>
+          <tr className="border-b border-[var(--surface-border)]">
+            {columnas.map((col) => {
+              const activa = col.key !== null && col.key === sortKey;
+              const Flecha = sortDir === 'asc' ? ArrowUp : ArrowDown;
+              return (
+                <th
+                  key={col.label}
+                  scope="col"
+                  /* `aria-sort` solo en la columna activa: ponerlo en todas,
+                     aunque sea con "none", hace que el lector lo repita en
+                     cada cabecera y pierde el unico dato que importa. */
+                  aria-sort={activa ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  className={cn(
+                    'px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]',
+                    col.numerica ? 'text-right' : 'text-left',
+                  )}
+                >
+                  {col.key === null ? (
+                    col.label
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onSort(col.key as SortKey)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded transition-colors hover:text-[var(--text)]',
+                        activa && 'text-[var(--text-strong)]',
+                      )}
+                    >
+                      {col.label}
+                      {/* La flecha es el portador VISIBLE del orden; el color
+                          mas claro de la columna activa es refuerzo, no el
+                          dato (RNF-USA-02). Y el texto del `title` lo dice
+                          con palabras para quien no lee la flecha. */}
+                      {activa ? (
+                        <Flecha className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      ) : null}
+                      <span className="sr-only">
+                        {activa
+                          ? sortDir === 'asc'
+                            ? t.companies.sortAsc
+                            : t.companies.sortDesc
+                          : t.companies.sortBy}
+                      </span>
+                    </button>
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {companies.map((company) => {
+            const mono = monogramStyle(company);
+            const plural =
+              company.scraper_count === 1 ? t.companies.scraperOne : t.companies.scraperMany;
+            return (
+              <tr
+                key={company.slug}
+                className="border-b border-[var(--surface-border)] last:border-0 transition-colors hover:bg-[var(--surface-raised)]"
+              >
+                <th scope="row" className="px-4 py-3 text-left font-normal">
+                  <Link
+                    href={`/${lang}/app/scrapers/${encodeURIComponent(company.slug)}`}
+                    className="group flex items-center gap-3"
+                  >
+                    {/* Monograma mas chico que en la tarjeta: en una fila de
+                        48px de alto, el de 56 la estiraria. Mismo color, que
+                        es dato de la API. */}
+                    <span
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold',
+                        // Mismo respaldo que la tarjeta: sin color de la API,
+                        // el token de la zona. Nunca un monograma invisible.
+                        !mono && 'bg-[var(--app-violet)] text-white',
+                      )}
+                      style={mono ?? undefined}
+                      aria-hidden
+                    >
+                      {initialOf(company)}
+                    </span>
+                    {/* SIN CHEVRON, al reves que la tarjeta. Ahi el chevron
+                        es la unica afordancia, porque la tarjeta entera es el
+                        enlace y nada mas lo delata. Aca el nombre ES el
+                        enlace y se subraya al pasar por encima; un chevron
+                        pegado al nombre cae a una altura distinta en cada
+                        fila —los nombres miden distinto— y una columna de
+                        flechas desalineadas se lee como un error de maqueta,
+                        no como una invitacion a clickear. */}
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-[var(--text-strong)] group-hover:underline">
+                        {company.name}
+                      </span>
+                      <span className="block truncate text-xs text-[var(--text-muted)]">
+                        {company.domain}
+                      </span>
+                    </span>
+                  </Link>
+                </th>
+                <td className="px-4 py-3 text-[var(--text-muted)]">
+                  {company.categories[0] ?? '—'}
+                </td>
+                <td className="px-4 py-3 text-right text-[var(--text)]">
+                  <span className="font-numeric tabular-nums">{company.scraper_count}</span>{' '}
+                  <span className="text-[var(--text-muted)]">{plural}</span>
+                </td>
+                {mostrarSinVerificar ? (
+                  <td className="px-4 py-3 text-right">
+                    {/* Mismo criterio que la tarjeta: el numero con su
+                        palabra, nunca un punto de color solo. El icono
+                        acompaña, no informa por si mismo. */}
+                    {company.unverified_count > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                        <ShieldQuestion className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span className="font-numeric tabular-nums">
+                          {company.unverified_count}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-[var(--text-muted)]">—</span>
+                    )}
+                  </td>
+                ) : null}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
   );
 }
 

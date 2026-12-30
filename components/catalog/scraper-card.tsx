@@ -3,7 +3,7 @@ import { ArrowRight, Database, FileSearch, Globe } from 'lucide-react';
 import { isRunnable, type ScraperSummary } from '@/lib/contract/scrapers';
 import type { Dictionary } from '@/lib/i18n/dictionaries/es';
 import type { Locale } from '@/lib/i18n/config';
-import { Badge, Button } from '@/components/ui/primitives';
+import { Badge, Button, ButtonLink } from '@/components/ui/primitives';
 import { HealthBadge } from './health-badge';
 import { formatPrice } from '@/lib/utils';
 
@@ -37,23 +37,28 @@ export function ScraperCard({
   t,
   lang,
   onTry,
+  publico = false,
 }: {
   scraper: ScraperSummary;
   t: Dictionary;
   lang: Locale;
   onTry?: (slug: string) => void;
+  /* La tarjeta se usa en las dos zonas. En la publica la ficha NO puede
+     llevar a `/app/...`: seria echar a quien no tiene sesion justo cuando
+     esta mirando el catalogo. Desde el 29/12/2026 hay ficha publica. */
+  publico?: boolean;
 }) {
   const TypeIcon = typeIcon[scraper.type];
   const runnable = isRunnable(scraper);
 
-  // La ficha vive en la zona app, bajo su empresa. El slug de empresa es el
-  // dominio normalizado, igual que en `groupByCompany`. Se arma aca y no se
-  // pasa por `/${lang}/scrapers/${slug}` para no hacer un salto de mas: esa
-  // URL hoy es solo un redirect.
+  // En la zona app la ficha vive bajo su empresa; el slug de empresa es el
+  // dominio normalizado, igual que en `groupByCompany`. En la zona publica la
+  // ficha es plana, un scraper por URL, que es lo que Google indexa.
   const companySlug = scraper.domain.replace(/^www\./, '').toLowerCase();
-  const detailHref =
-    `/${lang}/app/scrapers/${encodeURIComponent(companySlug)}` +
-    `/${encodeURIComponent(scraper.slug)}`;
+  const detailHref = publico
+    ? `/${lang}/scrapers/${encodeURIComponent(scraper.slug)}`
+    : `/${lang}/app/scrapers/${encodeURIComponent(companySlug)}` +
+      `/${encodeURIComponent(scraper.slug)}`;
 
   return (
     <article className="surface-card group flex flex-col gap-4 p-5 transition-colors hover:border-brand-violet/40">
@@ -124,15 +129,26 @@ export function ScraperCard({
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Button>
           ) : (
-            /* Sin onTry (render en servidor, por ejemplo la landing) el boton
-               navega al detalle en vez de abrir el panel. */
-            <Link
-              href={detailHref}
-              className="brand-tile inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-medium text-white transition-[filter] duration-200 hover:brightness-110"
+            /* Sin onTry no hay panel que abrir.
+
+               En la ZONA PUBLICA va al login, a pedido (29/12/2026): correr
+               algo pide sesion de todas formas —`createRun` devuelve 401
+               AUTH_REQUIRED— asi que mandar primero a la ficha agregaba un
+               paso para terminar igual en el login.
+
+               SIN `?next=`: la pagina de login no lee ese parametro hoy, asi
+               que agregarlo seria prometer una vuelta que no pasa. Cuando el
+               login soporte retorno (EP-6), el lugar donde se agrega es este.
+
+               En la zona app, al detalle: ahi ya hay sesion. */
+            <ButtonLink
+              href={publico ? `/${lang}/login` : detailHref}
+              variant="brand"
+              size="sm"
             >
               {t.catalog.card.try}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </Link>
+            </ButtonLink>
           )
         ) : (
           /* Doc RF-CAT-02: 🔴 y ⚪ no se ejecutan. Se muestran igual, pero el

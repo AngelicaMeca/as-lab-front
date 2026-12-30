@@ -26,6 +26,19 @@ export const companySummarySchema = z.object({
   domain: z.string(),
   /** Categorias de sus scrapers, ordenadas por frecuencia. */
   categories: z.array(z.string()),
+  /**
+   * Terminos buscables que NO estan en los otros campos: el nombre y el
+   * resumen de cada scraper de la empresa.
+   *
+   * Existe porque la grilla de sitios muestra empresas pero la gente busca
+   * por el scraper que necesita ("detalle de publicacion"), y una empresa no
+   * lleva sus scrapers encima. Se deriva en `groupByCompany`, donde los
+   * scrapers estan a mano, en vez de pedirlos una segunda vez.
+   *
+   * Opcional con default: la v2 del doc §10.2 devuelve empresas directo y no
+   * trae esto. Sin el default, estrenar la v2 romperia el parseo.
+   */
+  keywords: z.array(z.string()).default([]),
   /** La v1 la tiene; la derivacion no. Ver cabecera. */
   description: z.string().nullable(),
   /** Acronimo del monograma. Ver monogram(). */
@@ -123,6 +136,9 @@ export function groupByCompany(scrapers: ScraperSummary[]): CompanySummary[] {
       name,
       domain: slug,
       categories,
+      // Nombre y resumen de cada scraper. El dominio, el nombre de empresa y
+      // las categorias ya son campos propios, asi que no se repiten aca.
+      keywords: items.flatMap((s) => [s.name, s.summary]),
       description: null,
       monogram: monogram(name, slug),
       logo_color: null,

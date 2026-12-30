@@ -25,19 +25,79 @@ import { ArrowRight, BookOpen, ChevronDown, Database, Layers, Share2, UsersRound
    no el unico camino.
    ========================================================================= */
 
-type Item = {
+export type Item = {
   titulo: string;
   desc: string;
   href: string;
   icono: 'factory' | 'users' | 'blog' | 'social';
 };
 
+export type TextosNav = {
+  solutions: string;
+  resources: string;
+  featuredSolutions: string;
+  dataFactoryDesc: string;
+  dataSquadDesc: string;
+  blog: string;
+  blogDesc: string;
+  social: string;
+  socialDesc: string;
+};
+
+/**
+ * Los dos grupos del sitio oficial, en un solo lugar.
+ *
+ * Lo usan el navbar de escritorio (los desplegables de abajo) y el menu
+ * compacto de `site-mobile-menu.tsx`. Si vive duplicado, el dia que el sitio
+ * agregue un item uno de los dos se queda viejo y nadie se entera.
+ */
+export function gruposDelSitio(sitio: string, lang: string, textos: TextosNav) {
+  return [
+    {
+      id: 'soluciones',
+      etiqueta: textos.solutions,
+      encabezado: textos.featuredSolutions,
+      items: [
+        {
+          titulo: 'Data Factory',
+          desc: textos.dataFactoryDesc,
+          href: `${sitio}/${lang}/data-factory`,
+          icono: 'factory',
+        },
+        {
+          titulo: 'Data Squad',
+          desc: textos.dataSquadDesc,
+          href: `${sitio}/${lang}/data-squad`,
+          icono: 'users',
+        },
+      ] as Item[],
+    },
+    {
+      id: 'recursos',
+      etiqueta: textos.resources,
+      encabezado: undefined as string | undefined,
+      items: [
+        { titulo: textos.blog, desc: textos.blogDesc, href: `${sitio}/${lang}/blog`, icono: 'blog' },
+        {
+          titulo: textos.social,
+          desc: textos.socialDesc,
+          // En el sitio es un ancla de su home, no una pagina aparte.
+          href: `${sitio}/${lang}#social-media`,
+          icono: 'social',
+        },
+      ] as Item[],
+    },
+  ];
+}
+
+export const ICONO_DE_GRUPO = { soluciones: Layers, recursos: BookOpen } as const;
+
 /* Iconos y familia de color, copiados del navbar de referencia
    (D:\autoscraping-front-nuevo/components/navbar.tsx): Data Factory lleva
    Database en frio, Data Squad UsersRound en calido, Blog BookOpen en frio y
    Social Media Share2 en calido. Yo habia puesto Factory, Users e Instagram
    a ojo; estos son los que usa el sitio. */
-const ICONOS = {
+export const ICONOS = {
   factory: { Icono: Database, tono: 'menu-tile-cool' },
   users: { Icono: UsersRound, tono: 'menu-tile-warm' },
   blog: { Icono: BookOpen, tono: 'menu-tile-cool' },
@@ -49,13 +109,29 @@ function Menu({
   Icono,
   encabezado,
   items,
+  abierto,
+  setAbierto,
+  alternar,
+  anchoDesktop,
 }: {
   etiqueta: string;
   Icono: typeof Layers;
   encabezado?: string;
   items: Item[];
+  /* El estado vive ARRIBA, en `SiteMenus`, y no en cada menu.
+     Con un `useState` por menu los dos podian estar abiertos a la vez: se
+     fijaba "Soluciones" con clic, el hover abria "Recursos", y los dos
+     paneles quedaban encimados (TC-HOME-02 del QA del 29/12/2026). Ninguno
+     de los dos sabia del otro, asi que no habia donde arreglarlo adentro. */
+  abierto: boolean;
+  setAbierto: (v: boolean) => void;
+  /* El clic, que no es un `setAbierto` cualquiera: ver el handler abajo.
+     `fijar` dice si este menu venia abierto por hover. */
+  alternar: (fijar: boolean) => void;
+  /* `hidden lg:block` o `hidden xl:block`, segun si hay sesion. Literal y no
+     interpolado: Tailwind necesita ver la clase entera en el fuente. */
+  anchoDesktop: string;
 }) {
-  const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   /* Si se abrio por hover o por clic. Sin esto hay un defecto real: el hover
@@ -93,7 +169,7 @@ function Menu({
   return (
     <div
       ref={caja}
-      className="relative hidden lg:block"
+      className={`relative ${anchoDesktop}`}
       onMouseEnter={() => {
         porHover.current = true;
         setAbierto(true);
@@ -112,15 +188,16 @@ function Menu({
         aria-expanded={abierto}
         aria-haspopup="true"
         onClick={() => {
-          /* Forma funcional obligatoria. Leyendo `abierto` del cierre se
-             medía `aria-expanded: false` justo despues de abrir: el
-             `mouseenter` y el `click` llegan en el mismo tick, React todavia
-             no re-renderizo, y el handler alternaba desde el valor viejo.
+          /* El calculo se hace ARRIBA, con la forma funcional del `useState`
+             del padre. Leyendo `abierto` del cierre se medía
+             `aria-expanded: false` justo despues de abrir: el `mouseenter` y
+             el `click` llegan en el mismo tick, React todavia no
+             re-renderizo, y el handler alternaba desde el valor viejo.
              La marca se saca ANTES para no mutar un ref dentro del
              actualizador, que React puede invocar dos veces. */
           const fijar = porHover.current;
           porHover.current = false;
-          setAbierto((v) => (v && fijar ? true : !v));
+          alternar(fijar);
         }}
         className="inline-flex items-center gap-1.5 text-sm text-white transition-colors hover:text-white/75"
       >
@@ -190,54 +267,36 @@ export function SiteMenus({
 }: {
   sitio: string;
   lang: string;
-  textos: {
-    solutions: string;
-    resources: string;
-    featuredSolutions: string;
-    dataFactoryDesc: string;
-    dataSquadDesc: string;
-    blog: string;
-    blogDesc: string;
-    social: string;
-    socialDesc: string;
-  };
+  textos: TextosNav;
 }) {
+  /* UN solo estado para los dos menus: el que esta abierto, o ninguno.
+     Es la correccion de TC-HOME-02 — abrir uno cierra el otro por
+     construccion, no por un efecto que los sincronice despues. */
+  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  /* Un solo ancho: `SiteMenus` ya solo se renderiza sin sesion, y sin sesion
+     la barra entra recien en `xl` (ver el bloque de chrome.tsx). */
+  const anchoDesktop = 'hidden xl:block';
+
   return (
     <>
-      <Menu
-        etiqueta={textos.solutions}
-        Icono={Layers}
-        encabezado={textos.featuredSolutions}
-        items={[
-          {
-            titulo: 'Data Factory',
-            desc: textos.dataFactoryDesc,
-            href: `${sitio}/${lang}/data-factory`,
-            icono: 'factory',
-          },
-          {
-            titulo: 'Data Squad',
-            desc: textos.dataSquadDesc,
-            href: `${sitio}/${lang}/data-squad`,
-            icono: 'users',
-          },
-        ]}
-      />
-
-      <Menu
-        etiqueta={textos.resources}
-        Icono={BookOpen}
-        items={[
-          { titulo: textos.blog, desc: textos.blogDesc, href: `${sitio}/${lang}/blog`, icono: 'blog' },
-          {
-            titulo: textos.social,
-            desc: textos.socialDesc,
-            // En el sitio es un ancla de su home, no una pagina aparte.
-            href: `${sitio}/${lang}#social-media`,
-            icono: 'social',
-          },
-        ]}
-      />
+      {gruposDelSitio(sitio, lang, textos).map((g) => (
+        <Menu
+          key={g.id}
+          etiqueta={g.etiqueta}
+          Icono={ICONO_DE_GRUPO[g.id as keyof typeof ICONO_DE_GRUPO]}
+          encabezado={g.encabezado}
+          items={g.items}
+          anchoDesktop={anchoDesktop}
+          abierto={abiertoId === g.id}
+          setAbierto={(v) => setAbiertoId((prev) => (v ? g.id : prev === g.id ? null : prev))}
+          /* `fijar` = venia abierto por hover y le hicieron clic: se queda.
+             En cualquier otro caso alterna. La forma funcional lee el valor
+             fresco, no el del cierre del render anterior. */
+          alternar={(fijar) =>
+            setAbiertoId((prev) => (prev === g.id ? (fijar ? g.id : null) : g.id))
+          }
+        />
+      ))}
     </>
   );
 }

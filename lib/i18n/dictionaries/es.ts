@@ -26,6 +26,11 @@ export const es = {
     docs: 'Docs',
     dashboard: 'Mi panel',
     login: 'Entrar',
+    /* Rotulos del menu compacto. Son `aria-label` de un boton que solo
+       muestra un icono: sin esto un lector de pantalla anuncia "boton" y
+       nada mas (WCAG 4.1.2). */
+    menuOpen: 'Abrir el menú',
+    menuClose: 'Cerrar el menú',
   },
   landing: {
     eyebrow: 'AUTOScraping Lab',
@@ -37,6 +42,12 @@ export const es = {
     featuredTitle: 'Listos para correr',
     featuredSubtitleVerified: 'Verificados en la última revisión de salud.',
     featuredSubtitleUnreported: 'Publicados y ejecutables. La API todavía no reporta salud, así que no podemos decirte cuáles están verificados.',
+    /* Catalogo caido EN LA LANDING. No se reusa `companies.error` porque su
+       bajada dice "la sesion sigue abierta", y en la zona publica no hay
+       sesion de la que hablar: el aviso quedaria contestando una pregunta
+       que nadie hizo. */
+    catalogDown: 'No pudimos leer el catálogo.',
+    catalogDownHint: 'No es que no haya scrapers: es la API del catálogo la que no respondió. Probá de nuevo en un momento.',
     ctaDocs: 'Leer la API',
     /* Rotulos de los controles del deck de principios. El componente
        vendorizado los trae en ingles fijo; se los pasamos traducidos para
@@ -92,7 +103,7 @@ export const es = {
   catalog: {
     title: 'Catálogo de scrapers',
     subtitle: 'Cada tarjeta muestra qué extrae, qué necesita y cuánto cuesta. Un clic para probarlo.',
-    searchPlaceholder: 'Buscar por sitio, categoría o dato...',
+    searchPlaceholder: 'Dominio, scraper, categoría o palabra clave…',
     filters: {
       all: 'Todos',
       category: 'Categoría',
@@ -285,13 +296,26 @@ export const es = {
     subtitle: 'Elegí el sitio del que querés datos y después el scraper.',
     counter: 'scrapers en',
     counterSites: 'sitios',
-    searchLabel: 'Buscar sitio',
-    searchPlaceholder: 'Nombre o dominio…',
+    searchLabel: 'Buscar sitio o scraper',
+    searchPlaceholder: 'Dominio, scraper, categoría o palabra clave…',
     categoryLabel: 'Industria',
     categoryAll: 'Todas',
     sortLabel: 'Ordenar por',
     sortName: 'Nombre (A → Z)',
+    sortNameDesc: 'Nombre (Z → A)',
+    sortCategory: 'Industria (A → Z)',
     sortCount: 'Más scrapers primero',
+    sortCountAsc: 'Menos scrapers primero',
+    viewLabel: 'Vista',
+    viewCards: 'Tarjetas',
+    viewList: 'Lista',
+    colSite: 'Sitio',
+    colCategory: 'Industria',
+    colScrapers: 'Scrapers',
+    colUnverified: 'Sin verificar',
+    sortAsc: 'orden ascendente',
+    sortDesc: 'orden descendente',
+    sortBy: 'Ordenar por',
     view: 'Ver scrapers',
     scraperOne: 'scraper',
     scraperMany: 'scrapers',

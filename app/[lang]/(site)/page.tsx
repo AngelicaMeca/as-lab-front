@@ -1,11 +1,13 @@
 import Link from 'next/link';
-import { ArrowRight, BookOpen, ShieldCheck, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BookOpen, ShieldCheck, Zap } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { isLocale, type Locale } from '@/lib/i18n/config';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getScrapers } from '@/lib/api/server';
-import { isRunnable } from '@/lib/contract/scrapers';
+import { AsLabApiError } from '@/lib/contract/errors';
+import { isRunnable, type ScraperSummary } from '@/lib/contract/scrapers';
 import { GradientText, IconTile } from '@/components/brand/brand';
+import { ButtonLink, Callout, CalloutIcon } from '@/components/ui/primitives';
 import { ScraperCard } from '@/components/catalog/scraper-card';
 import { LandingFibers } from '@/components/site/landing-fibers';
 import { TiltCard } from '@/components/ui/tilt-card';
@@ -33,17 +35,42 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
   if (!isLocale(lang)) notFound();
 
   const t = getDictionary(lang as Locale);
-  const { data: scrapers } = await getScrapers();
+
+  // El catalogo caido NO puede tumbar la home publica.
+  //
+  // Antes esto era un `await getScrapers()` pelado. Cuando la API no contesta,
+  // `v1()` tira `AsLabApiError` con 503, nadie lo agarraba, no hay `error.tsx`
+  // en el grupo, y Next devolvia 500 con la pagina EN BLANCO: ni el titular,
+  // ni los principios, ni el CTA. Todo eso es estatico y no necesita catalogo.
+  //
+  // Es el peor lugar posible para un 500: es la puerta de entrada publica, y
+  // basta con que se corte el tunel SSH. Ahora el catalogo alimenta tres cosas
+  // (el conteo del hero, la bajada de destacados y las tres cards) y son esas
+  // tres las que degradan; el resto de la pagina sigue entera.
+  let scrapers: ScraperSummary[] = [];
+  let catalogDown = false;
+
+  try {
+    ({ data: scrapers } = await getScrapers());
+  } catch (err) {
+    const code = err instanceof AsLabApiError ? err.code : 'UNKNOWN';
+    console.error(`[landing] no se pudo leer el catalogo (${code})`);
+    catalogDown = true;
+  }
 
   // "N scrapers verificados" solo se puede decir si la API reporta salud. Con
   // la v1 no hay verificacion, asi que se cuenta lo unico que es cierto: los
   // que estan publicados y se pueden correr.
   const verifiedKnown = scrapers.some((s) => s.health_source === 'verified');
 
-  // UN scraper por sitio. Sin esto la vidriera mostraba agoda.com tres veces:
-  // agoda tiene tres scrapers y el catalogo viene agrupado, asi que los tres
-  // primeros ejecutables eran del mismo dominio. Una vidriera que repite la
-  // misma empresa no respalda el "47 scrapers en 20 sitios" de al lado.
+  /* TRES tarjetas, UNA por sitio. El 29/12/2026 esto se cambio por la
+     biblioteca entera y se volvio atras el mismo dia: la landing muestra una
+     vidriera y el catalogo completo vive en su propia pagina.
+
+     El uno-por-sitio no es capricho: agoda tiene tres scrapers y el catalogo
+     viene agrupado, asi que los tres primeros ejecutables eran del mismo
+     dominio. Una vidriera que repite la misma empresa no respalda el
+     "47 scrapers en 20 sitios" de al lado. */
   const pool = verifiedKnown
     ? scrapers.filter((s) => s.health === 'healthy')
     : scrapers.filter(isRunnable);
@@ -64,8 +91,13 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
     /* `public-glass` declara la calibracion del vidrio de esta pagina (ver
        app/globals.css); `public-field` es la luz que ese vidrio desenfoca.
 
-       Va ACA y no en el layout publico a proposito: el layout tambien envuelve
-       al `login`, que se queda opaco porque no tiene campo detras.
+       Va ACA y no en el layout publico por historia, no por diseno: el layout
+       tambien envuelve al `login`, que ANTES se quedaba a proposito sin campo
+       detras. Desde el 29/12/2026 el login tambien lo lleva, asi que las tres
+       paginas publicas (landing, catalogo y login) repiten estas mismas tres
+       capas. Cuando alguien toque esto de nuevo, el movimiento correcto es
+       subirlas al layout y borrarlas de las tres; no se hizo hoy para no
+       meter un refactor de layout en un cambio visual.
 
        Posicionado `absolute` dentro de este envoltorio y NO `fixed`: asi el
        campo mide todo el documento y scrollea con las cards. Con `fixed`, el
@@ -153,23 +185,36 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
           </p>
 
           <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Link
-              href={`/${lang}/app/scrapers`}
-              className="brand-tile inline-flex h-12 items-center gap-2 rounded-full px-7 text-base font-medium text-white transition-[filter] hover:brightness-110"
-            >
+            {/* Al catalogo PUBLICO. Este CTA dice "Ver el catalogo" igual que
+                el de la seccion de abajo, asi que mandarlo a `/app/scrapers`
+                era la misma puerta equivocada, dos veces en la misma pagina.
+
+                `ButtonLink` y no `brand-tile` a mano: la receta del boton de
+                marca vive en la primitiva (regla dura 2). Lo que habia aca
+                replicaba el gradiente y el hover pero se perdia el
+                `active:scale` y la transicion, asi que se comportaba distinto
+                del resto de los botones de marca del producto. */}
+            <ButtonLink href={`/${lang}/scrapers`} variant="brand" size="lg">
               {t.landing.ctaCatalog}
               <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
+            </ButtonLink>
 
-            <span className="text-sm text-[var(--text-muted)]">
-              {verifiedKnown
-                ? lang === 'es'
-                  ? `${count} scrapers verificados en el catálogo`
-                  : `${count} verified scrapers in the catalog`
-                : lang === 'es'
-                  ? `${count} scrapers publicados en el catálogo`
-                  : `${count} scrapers published in the catalog`}
-            </span>
+            {/* Con el catalogo caido `count` es 0, y "0 scrapers publicados en
+                el catalogo" seria mentira: no es que no haya, es que no se
+                pudo preguntar. Se omite el conteo y el aviso lo da la seccion
+                de destacados, una sola vez. El CTA se queda: el catalogo tiene
+                su propio estado de error y es mejor destino que nada. */}
+            {!catalogDown && (
+              <span className="text-sm text-[var(--text-muted)]">
+                {verifiedKnown
+                  ? lang === 'es'
+                    ? `${count} scrapers verificados en el catálogo`
+                    : `${count} verified scrapers in the catalog`
+                  : lang === 'es'
+                    ? `${count} scrapers publicados en el catálogo`
+                    : `${count} scrapers published in the catalog`}
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -293,15 +338,23 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
                 lineas mas arriba justamente para no mentir en el conteo, y
                 aca lo afirmaba igual. Ahora cuelga del mismo dato. Ademas
                 estaba hardcodeado con ternarios, fuera del diccionario. */}
-            <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              {verifiedKnown
-                ? t.landing.featuredSubtitleVerified
-                : t.landing.featuredSubtitleUnreported}
-            </p>
+            {/* Las dos bajadas afirman algo sobre la salud de lo que hay abajo.
+                Sin catalogo no hay nada abajo de lo que afirmar nada, asi que
+                no se muestra ninguna: el Callout dice lo que pasa. */}
+            {!catalogDown && (
+              <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                {verifiedKnown
+                  ? t.landing.featuredSubtitleVerified
+                  : t.landing.featuredSubtitleUnreported}
+              </p>
+            )}
           </div>
 
           <Link
-            href={`/${lang}/app/scrapers`}
+            /* Al catalogo PUBLICO, no a `/app/scrapers`. Hasta el 29/12/2026
+               este boton metia a quien no tiene sesion en la zona app, que es
+               exactamente lo que el pedido del jefe dice que no debe pasar. */
+            href={`/${lang}/scrapers`}
             /* `--color-brand-violet-ink` y no la utilidad `text-brand-violet`.
                Esta sale del token crudo de marca, que a 14px mide 4,43:1
                INCLUSO sobre fondo casi negro: no llega al 4,5 de WCAG 1.4.3
@@ -315,16 +368,44 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
           </Link>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {/* `TiltCard` es CLIENTE y `ScraperCard` servidor: la card entra
-              como children, o sea ya renderizada. El envoltorio solo la
-              inclina; no toca ni su contenido ni sus datos. */}
-          {featured.map((s) => (
-            <TiltCard key={s.slug}>
-              <ScraperCard scraper={s} t={t} lang={lang as Locale} />
-            </TiltCard>
-          ))}
-        </div>
+        {catalogDown ? (
+          /* `warning` y no `danger`, y el motivo no es "no gastar el rojo":
+             `--callout-danger-*` DERIVA de `--color-health-broken`
+             (globals.css:213-215), asi que en este codigo el rojo no significa
+             "error", significa "scraper roto". Un corte de nuestra propia API
+             no es eso, y usarlo seria colision de significado.
+
+             OJO, queda una incoherencia que NO decide este archivo: los demas
+             "no se pudo leer X" de la zona app son `danger` (invoices:63,
+             app/page:239, runs:100, scrapers:42, subscription:128). Quien hace
+             clic en el CTA de aca con el catalogo caido ve rosa y despues
+             rojo, por la misma causa. Hay que unificar; pendiente de EP-7.
+
+             Lleva icono y texto, no solo color (RNF-USA-02). `max-w-2xl`
+             porque a lo ancho de la seccion (1280px) dos lineas cortas se leen
+             como barra de cookies y no como el lugar donde iban tres cards. */
+          <Callout tone="warning" className="mt-6 max-w-2xl">
+            <CalloutIcon tone="warning" icon={AlertTriangle} />
+            <div>
+              <p className="font-semibold">{t.landing.catalogDown}</p>
+              <p className="mt-1 text-sm">{t.landing.catalogDownHint}</p>
+            </div>
+          </Callout>
+        ) : (
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* `TiltCard` es CLIENTE y `ScraperCard` servidor: la card entra
+                como children, o sea ya renderizada. El envoltorio solo la
+                inclina; no toca ni su contenido ni sus datos.
+
+                `publico`: la ficha y el boton "Probar" tienen que quedarse en
+                la zona publica. Sin esto la vidriera devuelve a /app. */}
+            {featured.map((s) => (
+              <TiltCard key={s.slug}>
+                <ScraperCard scraper={s} t={t} lang={lang as Locale} publico />
+              </TiltCard>
+            ))}
+          </div>
+        )}
       </section>
       </div>
     </div>
